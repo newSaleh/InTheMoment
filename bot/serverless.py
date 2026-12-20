@@ -49,10 +49,10 @@ SCHEDULE_VERSION = 2  # bump to force today's schedule to be recomputed
 QUOTES_PAGE_URL = _env("QUOTES_PAGE_URL", "https://newsaleh.github.io/InTheMoment/docs/")
 
 # Daily janaiz summary (Al-Rajhi Mosque). Sent once per day at/after this time.
-JANAIZ_HOUR = int(_env("JANAIZ_HOUR", "18"))
+JANAIZ_HOUR = int(_env("JANAIZ_HOUR", "20"))
 JANAIZ_MINUTE = int(_env("JANAIZ_MINUTE", "0"))
 # If the site keeps failing until this hour, send a short fallback with the link.
-JANAIZ_GIVE_UP_HOUR = int(_env("JANAIZ_GIVE_UP_HOUR", "21"))
+JANAIZ_GIVE_UP_HOUR = int(_env("JANAIZ_GIVE_UP_HOUR", "22"))
 
 STATE_PATH = Path(__file__).resolve().parent.parent / "data" / "state.json"
 API_URL = f"https://api.telegram.org/bot{BOT_TOKEN}/{{method}}"
@@ -62,7 +62,7 @@ WELCOME = (
     "أنا بوت صغير مهمتي الوحيدة أن أذكّرك، بين الحين والآخر، بأن تعيش اللحظة "
     "التي أنت فيها الآن، وبأننا جميعًا فانون عاجلًا أم آجلًا. أرسل لك اقتباساتٍ "
     "من كتاب «التأملات» لماركوس أوريليوس.\n\n"
-    "سأرسل لك اقتباسًا واحدًا يوميًا الساعة 2 ظهرًا، وجنائز جامع الراجحي الساعة 6 مساءً.\n"
+    "سأرسل لك اقتباسًا واحدًا يوميًا الساعة 2 ظهرًا، وجنائز جامع الراجحي الساعة 8 مساءً بعد صلاة العشاء.\n"
     "(ملاحظة: هذا البوت يعمل عبر فحص دوري كل بضع دقائق، فقد يتأخر ردي "
     "على أوامرك قليلًا وليس فوريًا.)\n\n"
     "الأوامر المتاحة:\n"

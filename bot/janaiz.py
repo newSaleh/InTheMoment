@@ -137,7 +137,7 @@ def find_relatives(data: dict) -> list[str]:
 
 def format_message(data: dict) -> str:
     e = html.escape
-    lines = ["🕊 <b>جنائز جامع الراجحي</b>"]
+    lines = ["تمّت صلاة الجنازة عليهم اليوم", "", "🕊 <b>جنائز جامع الراجحي</b>"]
     if data["header"]:
         lines.append(e(data["header"]) + (f" · <b>{e(data['total'])}</b>" if data["total"] else ""))
 
