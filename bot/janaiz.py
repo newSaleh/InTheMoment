@@ -81,6 +81,60 @@ def _count_label(n: int) -> str:
     return f"{n} جنازة"
 
 
+_AR = re.compile(r"[\u0600-\u06FF]")
+
+
+def _tokens(name: str) -> list[str]:
+    """Normalized name parts: [first, father, grandfather, ..., family]."""
+    n = re.sub(r"^\s*ط\s*/\s*", "", name)  # child prefix "ط /"
+    n = re.sub(r"[أإآ]", "ا", n).replace("ة", "ه").replace("ى", "ي")
+    n = re.sub(r"[\u064B-\u0652\u0640]", "", n)  # tashkeel, tatweel
+    return [t for t in n.split() if t not in ("بن", "بنت", "ابن")]
+
+
+def find_relatives(data: dict) -> list[str]:
+    """Group probable relatives by shared lineage (heuristic):
+    siblings share father..family, cousins share grandfather..family,
+    a parent's first names appear as a child's father and grandfather."""
+    people = []
+    for prayer in data["prayers"]:
+        for key, _ in _GROUP_TITLES:
+            for name in prayer[key]:
+                t = _tokens(name)
+                if _AR.search(name) and len(t) >= 3:
+                    people.append((name, t))
+
+    lines: list[str] = []
+    first = lambda nm: nm.replace("ط /", "").split()[0]
+
+    # Siblings: same chain after the first name (needs father + at least one more part).
+    siblings: dict[tuple, list[str]] = {}
+    for name, t in people:
+        siblings.setdefault(tuple(t[1:]), []).append(name)
+    sib_groups = {k: v for k, v in siblings.items() if len(v) > 1}
+    for k, names in sib_groups.items():
+        lines.append(f"• إخوة (أبناء {' '.join(k)}): " + "، ".join(first(n) for n in names))
+
+    # Cousins: same grandfather + family, different fathers.
+    cousins: dict[tuple, dict[str, list[str]]] = {}
+    for name, t in people:
+        if len(t) >= 4:  # first, father, grandfather, family
+            cousins.setdefault(tuple(t[2:]), {}).setdefault(t[1], []).append(name)
+    for k, by_father in cousins.items():
+        if len(by_father) > 1:
+            names = [n for group in by_father.values() for n in group]
+            lines.append(f"• أبناء عمومة (أحفاد {' '.join(k)}): " + "، ".join(names))
+
+    # Parent and child: child's father+grandfather == parent's first+father, same family.
+    for pname, pt in people:
+        for cname, ct in people:
+            if cname is pname or len(pt) < 3 or len(ct) < 4:
+                continue
+            if ct[-1] == pt[-1] and ct[1:3] == pt[0:2]:
+                lines.append(f"• والد وولده: {pname} ← {cname}")
+    return lines
+
+
 def format_message(data: dict) -> str:
     e = html.escape
     lines = ["🕊 <b>جنائز جامع الراجحي</b>"]
@@ -100,6 +154,11 @@ def format_message(data: dict) -> str:
                 continue
             lines += ["", f"<b>{title} ({len(names)})</b>"]
             lines += [f"• {e(n)}" for n in names]
+
+    relatives = find_relatives(data)
+    if relatives:
+        lines += ["", "━━━━━━━━━━━━", "👨‍👩‍👧 <b>قرابة محتملة</b>"]
+        lines += [e(r) for r in relatives]
 
     if data["stats"]:
         lines += ["", "━━━━━━━━━━━━", "📊 <b>إحصائيات</b>"]
