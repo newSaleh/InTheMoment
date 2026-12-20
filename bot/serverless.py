@@ -46,7 +46,7 @@ QUOTE_MINUTE = int(_env("QUOTE_MINUTE", "0"))
 SCHEDULE_VERSION = 2  # bump to force today's schedule to be recomputed
 
 # Management page (GitHub Pages) where a quote can be corrected by its number.
-QUOTES_PAGE_URL = _env("QUOTES_PAGE_URL", "https://newsaleh.github.io/InTheMoment/")
+QUOTES_PAGE_URL = _env("QUOTES_PAGE_URL", "https://newsaleh.github.io/InTheMoment/docs/")
 
 # Daily janaiz summary (Al-Rajhi Mosque). Sent once per day at/after this time.
 JANAIZ_HOUR = int(_env("JANAIZ_HOUR", "18"))
