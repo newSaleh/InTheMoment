@@ -18,6 +18,7 @@ from datetime import datetime, time as dt_time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from bot import janaiz
 from bot.messages import get_random_message
 
 def _env(name: str, default: str) -> str:
@@ -37,6 +38,12 @@ MIN_DAILY_REMINDERS = int(_env("MIN_DAILY_REMINDERS", "2"))
 MAX_DAILY_REMINDERS = int(_env("MAX_DAILY_REMINDERS", "3"))
 MIN_GAP_MINUTES = int(_env("MIN_GAP_MINUTES", "60"))
 
+# Daily janaiz summary (Al-Rajhi Mosque). Sent once per day at/after this time.
+JANAIZ_HOUR = int(_env("JANAIZ_HOUR", "13"))
+JANAIZ_MINUTE = int(_env("JANAIZ_MINUTE", "0"))
+# If the site keeps failing until this hour, send a short fallback with the link.
+JANAIZ_GIVE_UP_HOUR = int(_env("JANAIZ_GIVE_UP_HOUR", "17"))
+
 STATE_PATH = Path(__file__).resolve().parent.parent / "data" / "state.json"
 API_URL = f"https://api.telegram.org/bot{BOT_TOKEN}/{{method}}"
 
@@ -50,6 +57,7 @@ WELCOME = (
     "على أوامرك قليلًا وليس فوريًا.)\n\n"
     "الأوامر المتاحة:\n"
     "/now — أرسل لي تذكيرًا الآن\n"
+    "/janaiz — جنائز جامع الراجحي اليوم\n"
     "/stop — أوقف التذكيرات\n"
     "/help — عرض هذه الرسالة"
 )
@@ -139,6 +147,8 @@ def handle_updates(state: dict, now: datetime) -> None:
             _call("sendMessage", chat_id=int(chat_id), text=STOP_MSG)
         elif text.startswith("/now"):
             _call("sendMessage", chat_id=int(chat_id), text=get_random_message())
+        elif text.startswith("/janaiz"):
+            _send_janaiz([chat_id])
         elif text.startswith("/help"):
             _call("sendMessage", chat_id=int(chat_id), text=WELCOME)
 
@@ -171,12 +181,52 @@ def send_due_reminders(state: dict, now: datetime) -> None:
                 sub["last_message"] = text
 
 
+def _send_html(chat_id: str, text: str) -> bool:
+    response = _call(
+        "sendMessage",
+        chat_id=int(chat_id),
+        text=text,
+        parse_mode="HTML",
+        disable_web_page_preview=True,
+    )
+    return bool(response.get("ok"))
+
+
+def _send_janaiz(chat_ids: list[str], allow_fallback: bool = True) -> bool:
+    try:
+        messages = janaiz.build_messages()
+    except Exception as exc:  # network error, site change, etc.
+        print(f"Janaiz fetch/parse failed: {exc}")
+        if not allow_fallback:
+            return False
+        messages = [janaiz.FALLBACK]
+    for chat_id in chat_ids:
+        for text in messages:
+            _send_html(chat_id, text)
+    return True
+
+
+def send_daily_janaiz(state: dict, now: datetime) -> None:
+    today_str = now.date().isoformat()
+    if state.get("janaiz_last_date") == today_str:
+        return
+    if (now.hour, now.minute) < (JANAIZ_HOUR, JANAIZ_MINUTE):
+        return
+    chat_ids = [cid for cid, sub in state["subscribers"].items() if sub.get("active")]
+    if not chat_ids:
+        return
+    give_up = now.hour >= JANAIZ_GIVE_UP_HOUR
+    if _send_janaiz(chat_ids, allow_fallback=give_up):
+        state["janaiz_last_date"] = today_str
+
+
 def main() -> None:
     now = datetime.now(TZ)
     state = load_state()
     handle_updates(state, now)
     refresh_daily_schedules(state, now)
     send_due_reminders(state, now)
+    send_daily_janaiz(state, now)
     save_state(state)
 
 

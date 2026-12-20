@@ -31,6 +31,9 @@ jobs:
           MIN_DAILY_REMINDERS: ${{ vars.MIN_DAILY_REMINDERS }}
           MAX_DAILY_REMINDERS: ${{ vars.MAX_DAILY_REMINDERS }}
           MIN_GAP_MINUTES: ${{ vars.MIN_GAP_MINUTES }}
+          JANAIZ_HOUR: ${{ vars.JANAIZ_HOUR }}
+          JANAIZ_MINUTE: ${{ vars.JANAIZ_MINUTE }}
+          JANAIZ_GIVE_UP_HOUR: ${{ vars.JANAIZ_GIVE_UP_HOUR }}
         run: python -m bot.serverless
 
       - name: Commit updated state if it changed
