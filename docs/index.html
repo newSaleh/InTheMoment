@@ -208,6 +208,7 @@
   }
 
   .overflow-x { overflow-x: auto; }
+  .card.focused { outline: 3px solid #e0a43a; box-shadow: 0 0 0 6px rgba(224,164,58,.18); }
 </style>
 </head>
 <body>
@@ -266,7 +267,7 @@
     owner: "newSaleh",
     repo: "InTheMoment",
     path: "bot/quotes.txt",
-    branch: "main",
+    branch: "claude/telegram-mindfulness-bot-t2erkr", // the branch the bot runs from
   };
   const DELIM = "\n---\n";
   const TELEGRAM_LIMIT = 4096;
@@ -404,6 +405,24 @@
     state.quotes = parseFile(raw);
     clearStatus();
     render();
+    focusQuoteFromUrl();
+  }
+
+  // Opened from the bot's "edit quote #N" link: jump straight to that quote.
+  let focusedFromUrl = false;
+  function focusQuoteFromUrl() {
+    if (focusedFromUrl) return;
+    const n = parseInt(new URLSearchParams(location.search).get("q") || "", 10);
+    if (!n || n < 1 || n > state.quotes.length) return;
+    focusedFromUrl = true;
+    searchInput.value = "";
+    render();
+    const card = listEl.querySelector(`.card[data-idx="${n}"]`);
+    if (!card) return;
+    card.classList.add("focused");
+    card.scrollIntoView({ behavior: "smooth", block: "center" });
+    const ta = card.querySelector("textarea");
+    if (ta) setTimeout(() => ta.focus({ preventScroll: true }), 400);
   }
 
   async function safeErrText(res) {
@@ -505,6 +524,7 @@
 
       const card = document.createElement("div");
       card.className = "card";
+      card.dataset.idx = String(index + 1);
 
       const top = document.createElement("div");
       top.className = "card-top";
