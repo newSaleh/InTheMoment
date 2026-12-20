@@ -31,6 +31,8 @@ jobs:
           MIN_DAILY_REMINDERS: ${{ vars.MIN_DAILY_REMINDERS }}
           MAX_DAILY_REMINDERS: ${{ vars.MAX_DAILY_REMINDERS }}
           MIN_GAP_MINUTES: ${{ vars.MIN_GAP_MINUTES }}
+          QUOTE_HOUR: ${{ vars.QUOTE_HOUR }}
+          QUOTE_MINUTE: ${{ vars.QUOTE_MINUTE }}
           JANAIZ_HOUR: ${{ vars.JANAIZ_HOUR }}
           JANAIZ_MINUTE: ${{ vars.JANAIZ_MINUTE }}
           JANAIZ_GIVE_UP_HOUR: ${{ vars.JANAIZ_GIVE_UP_HOUR }}

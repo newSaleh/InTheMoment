@@ -19,7 +19,9 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from bot import janaiz
-from bot.messages import get_random_message
+import html
+
+from bot.messages import get_random_indexed, get_random_message
 
 def _env(name: str, default: str) -> str:
     # GitHub Actions sets the env var to an empty string when the
@@ -38,11 +40,19 @@ MIN_DAILY_REMINDERS = int(_env("MIN_DAILY_REMINDERS", "2"))
 MAX_DAILY_REMINDERS = int(_env("MAX_DAILY_REMINDERS", "3"))
 MIN_GAP_MINUTES = int(_env("MIN_GAP_MINUTES", "60"))
 
+# One Marcus Aurelius quote per day at this fixed local time.
+QUOTE_HOUR = int(_env("QUOTE_HOUR", "14"))
+QUOTE_MINUTE = int(_env("QUOTE_MINUTE", "0"))
+SCHEDULE_VERSION = 2  # bump to force today's schedule to be recomputed
+
+# Management page (GitHub Pages) where a quote can be corrected by its number.
+QUOTES_PAGE_URL = _env("QUOTES_PAGE_URL", "https://newsaleh.github.io/InTheMoment/")
+
 # Daily janaiz summary (Al-Rajhi Mosque). Sent once per day at/after this time.
-JANAIZ_HOUR = int(_env("JANAIZ_HOUR", "13"))
+JANAIZ_HOUR = int(_env("JANAIZ_HOUR", "18"))
 JANAIZ_MINUTE = int(_env("JANAIZ_MINUTE", "0"))
 # If the site keeps failing until this hour, send a short fallback with the link.
-JANAIZ_GIVE_UP_HOUR = int(_env("JANAIZ_GIVE_UP_HOUR", "17"))
+JANAIZ_GIVE_UP_HOUR = int(_env("JANAIZ_GIVE_UP_HOUR", "21"))
 
 STATE_PATH = Path(__file__).resolve().parent.parent / "data" / "state.json"
 API_URL = f"https://api.telegram.org/bot{BOT_TOKEN}/{{method}}"
@@ -52,7 +62,7 @@ WELCOME = (
     "أنا بوت صغير مهمتي الوحيدة أن أذكّرك، بين الحين والآخر، بأن تعيش اللحظة "
     "التي أنت فيها الآن، وبأننا جميعًا فانون عاجلًا أم آجلًا. أرسل لك اقتباساتٍ "
     "من كتاب «التأملات» لماركوس أوريليوس.\n\n"
-    "سأرسل لك تذكيرين أو ثلاثة يوميًا، في أوقات عشوائية غير متوقعة.\n"
+    "سأرسل لك اقتباسًا واحدًا يوميًا الساعة 2 ظهرًا، وجنائز جامع الراجحي الساعة 6 مساءً.\n"
     "(ملاحظة: هذا البوت يعمل عبر فحص دوري كل بضع دقائق، فقد يتأخر ردي "
     "على أوامرك قليلًا وليس فوريًا.)\n\n"
     "الأوامر المتاحة:\n"
@@ -88,34 +98,10 @@ def save_state(state: dict) -> None:
 
 
 def pick_times_for_day(now: datetime) -> list[datetime]:
-    """Pick 2-3 well-spaced random timestamps within today's active window."""
+    """One quote per day at QUOTE_HOUR:QUOTE_MINUTE (skipped if already past)."""
     today = now.astimezone(TZ).date()
-    window_start = datetime.combine(today, dt_time(ACTIVE_HOUR_START), tzinfo=TZ)
-    window_end = datetime.combine(today, dt_time(ACTIVE_HOUR_END), tzinfo=TZ)
-
-    effective_start = max(now, window_start)
-    if effective_start >= window_end:
-        return []
-
-    span_minutes = int((window_end - effective_start).total_seconds() // 60)
-    count = random.randint(MIN_DAILY_REMINDERS, MAX_DAILY_REMINDERS)
-    while count > 1 and span_minutes < MIN_GAP_MINUTES * (count - 1):
-        count -= 1
-    if count < 1 or span_minutes <= 0:
-        return []
-
-    offsets = sorted(random.sample(range(span_minutes + 1), k=min(count, span_minutes + 1)))
-    times: list[datetime] = []
-    last: datetime | None = None
-    for offset in offsets:
-        candidate = effective_start + timedelta(minutes=offset)
-        if last is not None and (candidate - last) < timedelta(minutes=MIN_GAP_MINUTES):
-            candidate = last + timedelta(minutes=MIN_GAP_MINUTES)
-        if candidate >= window_end:
-            continue
-        times.append(candidate)
-        last = candidate
-    return times
+    at = datetime.combine(today, dt_time(QUOTE_HOUR, QUOTE_MINUTE), tzinfo=TZ)
+    return [at] if at >= now - timedelta(minutes=1) else []
 
 
 def handle_updates(state: dict, now: datetime) -> None:
@@ -146,7 +132,7 @@ def handle_updates(state: dict, now: datetime) -> None:
                 sub["active"] = False
             _call("sendMessage", chat_id=int(chat_id), text=STOP_MSG)
         elif text.startswith("/now"):
-            _call("sendMessage", chat_id=int(chat_id), text=get_random_message())
+            send_quote(chat_id)
         elif text.startswith("/janaiz"):
             _send_janaiz([chat_id])
         elif text.startswith("/help"):
@@ -158,11 +144,29 @@ def refresh_daily_schedules(state: dict, now: datetime) -> None:
     for sub in state["subscribers"].values():
         if not sub.get("active"):
             continue
-        if sub.get("schedule_date") != today_str:
+        if sub.get("schedule_date") != today_str or sub.get("schedule_version") != SCHEDULE_VERSION:
             times = pick_times_for_day(now)
             sub["schedule_date"] = today_str
             sub["today_times"] = [t.isoformat() for t in times]
             sub["sent_times"] = []
+            sub["schedule_version"] = SCHEDULE_VERSION
+
+
+def quote_html(number: int, text: str) -> str:
+    link = f"{QUOTES_PAGE_URL}?q={number}"
+    return f'{html.escape(text)}\n\n<a href="{link}">✏️ تعديل الاقتباس #{number}</a>'
+
+
+def send_quote(chat_id: str, exclude: str | None = None) -> str | None:
+    number, text = get_random_indexed(exclude=exclude)
+    response = _call(
+        "sendMessage",
+        chat_id=int(chat_id),
+        text=quote_html(number, text),
+        parse_mode="HTML",
+        disable_web_page_preview=True,
+    )
+    return text if response.get("ok") else None
 
 
 def send_due_reminders(state: dict, now: datetime) -> None:
@@ -174,9 +178,8 @@ def send_due_reminders(state: dict, now: datetime) -> None:
                 continue
             if datetime.fromisoformat(t_str) > now:
                 continue
-            text = get_random_message(exclude=sub.get("last_message"))
-            response = _call("sendMessage", chat_id=int(chat_id), text=text)
-            if response.get("ok"):
+            text = send_quote(chat_id, exclude=sub.get("last_message"))
+            if text:
                 sub["sent_times"].append(t_str)
                 sub["last_message"] = text
 
