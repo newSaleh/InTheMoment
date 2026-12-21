@@ -68,6 +68,16 @@ def parse(page: str) -> dict:
                 cells = [_clean(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)]
                 if len(cells) >= 2 and cells[0]:
                     data["stats"].append((cells[0], cells[1]))
+    # A page without the day header (or a header that counts funerals with no
+    # names) is not the real list: treat it as a failed fetch so the next run
+    # retries, instead of telling the user there are no funerals.
+    if not data["header"]:
+        raise ValueError("unexpected page: day header not found")
+    m = re.search(r"\d+", data["total"])
+    if m and int(m.group()) > 0 and not any(
+        p[k] for p in data["prayers"] for k, _ in _GROUP_TITLES
+    ):
+        raise ValueError("unexpected page: header counts funerals but no names parsed")
     return data
 
 
@@ -185,7 +195,10 @@ def split_message(text: str, limit: int = 4000) -> list[str]:
 
 
 def build_messages() -> list[str]:
-    return split_message(format_message(parse(fetch_html())))
+    page = fetch_html()
+    print(f"janaiz page: {len(page)} chars, header={'جنائز يوم' in page}, "
+          f"rows={len(re.findall(r'<tr class=\"(?:menRow|womenRow|childrenRow)\"', page))}")
+    return split_message(format_message(parse(page)))
 
 
 FALLBACK = (
