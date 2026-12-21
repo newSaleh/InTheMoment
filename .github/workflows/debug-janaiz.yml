@@ -1,0 +1,21 @@
+name: Debug janaiz fetch
+on: workflow_dispatch
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch and describe (no names printed)
+        run: |
+          python3 - <<'PY'
+          import urllib.request, re
+          req = urllib.request.Request("https://riyadh.rm.org.sa/janaiz", headers={"User-Agent": "Mozilla/5.0 (InTheMoment bot)", "Accept-Language": "ar"})
+          try:
+              r = urllib.request.urlopen(req, timeout=30)
+              h = r.read().decode("utf-8", "replace")
+              print("status", r.status, "final_url", r.geturl(), "len", len(h))
+              print("title", re.findall(r"<title>(.*?)</title>", h, re.S)[:1])
+              print("header", bool(re.search(r"<h2[^>]*>\s*جنائز يوم", h)), "modals", h.count('<div class="modal fade"'), "rows", len(re.findall(r'<tr class="(?:menRow|womenRow|childrenRow)"', h)))
+              print("snippet", re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", h))[:300])
+          except Exception as e:
+              print("ERROR", repr(e))
+          PY
