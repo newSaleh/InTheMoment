@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>فيء</title>
+<meta name="claude:search" content="جدارٌ يقع عليه ضوء اللحظة الحاضرة: شمس الرياض أو حراز أو عمّان أو طوكيو وقمرها محسوبان فلكيًّا، يمرّان بنافذة وأوراق شجر تحرّكها الريح، مع عود مولَّد حسابيًّا. عليه الساعة واسمها العربي القديم. تُسحب الشاشة ليتحرّك النهار ثم يُعاد إلى الآن، وتُلتقط صورة واحدة في اليوم وتُحفظ في علبة. A living wall of komorebi, dappled light and shadow, an ambient art clock.">
+<meta name="theme-color" content="#15110d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="فيء">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-180.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+@font-face{font-family:Ruqaa;src:url(fonts/aref-ruqaa-arabic-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Markazi;src:url(fonts/markazi-text-arabic-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Markazi;src:url(fonts/markazi-text-arabic-500-normal.woff2) format("woff2");font-weight:500;font-display:swap}
+:root{color-scheme:dark;--ink:#f3e6d0;--soft:#cdbda3;--wall:#15110d;--paper:#efeae0;--pencil:#3a342c;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--wall);color:var(--ink);font:400 20px/1.5 Markazi,"Noto Naskh Arabic","Geeza Pro",serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit}
+button{background:none;border:0;padding:0 12px;min-height:44px;cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:4px}
+h1,h2,h3,p{margin:0;font-weight:400}
+#wall{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#wall:active{cursor:grabbing}
+.ui{transition:opacity .9s ease,visibility .9s}
+.off{opacity:0;visibility:hidden;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="wall" aria-label="ضوء اللحظة على الجدار"></canvas>
+
+<style>
+#intro{position:fixed;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none;padding:24px;background:radial-gradient(70% 55% at 50% 50%,rgba(12,9,6,.80),rgba(12,9,6,.42) 70%,rgba(12,9,6,.18))}
+#intro h1{font:400 clamp(104px,25vmin,250px)/1.35 Ruqaa,serif;text-shadow:0 4px 60px rgba(0,0,0,.6)}
+#intro p{font-size:clamp(21px,2.9vmin,28px);max-width:26em;margin:0 auto;text-wrap:balance}
+#iwhen{margin-top:14px!important;color:var(--soft)}
+#intro small{display:block;margin-top:clamp(28px,6vmin,60px);font-size:19px;color:var(--soft);animation:breath 4.5s ease-in-out infinite}
+@keyframes breath{50%{opacity:.6}}
+</style>
+<div id="intro" class="ui"><h1 id="iword">فيء</h1><p id="idef"></p><p id="iwhen"></p><small>المس الجدار</small></div>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;text-shadow:0 1px 12px rgba(0,0,0,.75);background:linear-gradient(rgba(10,7,4,.62),transparent 24%,transparent 46%,rgba(10,7,4,.62) 72%,rgba(10,7,4,.90))}
+#hud button,#hud input{pointer-events:auto}
+#top{display:flex;flex-wrap:wrap;justify-content:space-between;padding:calc(10px + var(--t)) clamp(6px,2.4vw,28px) 0}
+#places{display:flex}
+#places button{color:var(--soft);font-size:21px}
+#places button[aria-pressed=true]{color:var(--ink);text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:9px}
+#foot{padding:0 clamp(18px,3.4vw,44px) calc(16px + var(--b));display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:4px 18px}
+#hour{font:400 clamp(58px,10.5vmin,104px)/1.32 Ruqaa,serif}
+#big{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .5em}
+#time{font-size:clamp(34px,5.6vmin,54px);font-weight:500;line-height:1.1;font-variant-numeric:tabular-nums}
+#line{font-size:21px;line-height:1.35}
+#date{font-size:19px;color:var(--soft);line-height:1.4}
+#act{display:flex;align-items:center;gap:2px}
+#opts{display:flex;flex-wrap:wrap;justify-content:flex-end}
+#shot{flex:none;width:68px;height:68px;min-height:68px;border-radius:50%;border:2px solid var(--ink);padding:0;display:grid;place-items:center;margin-inline-start:10px}
+#shot::before{content:"";width:52px;height:52px;border-radius:50%;background:var(--ink);transition:transform .15s}
+#shot:active::before{transform:scale(.88)}
+#shot.away{border-style:dashed}#shot.away::before{opacity:.22}
+#day{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center}
+#now{font-size:20px;font-weight:500;padding:0 16px;margin-inline-end:18px;background:var(--ink);color:var(--wall);text-shadow:none;border-radius:22px}#now[hidden]{display:none}#now[hidden]+#scrub{grid-column:1/-1}
+#scrub{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:none;cursor:pointer;direction:ltr}
+#scrub::-webkit-slider-runnable-track{height:2px;background:rgba(243,230,208,.42)}
+#scrub::-moz-range-track{height:2px;background:rgba(243,230,208,.42)}
+#scrub::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--ink);margin-top:-8px;border:0}
+#scrub::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--ink);border:0}
+#mini{position:fixed;bottom:calc(20px + var(--b));inset-inline-start:clamp(18px,3.4vw,44px);font-size:24px;font-weight:500;pointer-events:none;text-shadow:0 1px 10px #000,0 0 3px #000}
+#hud:not(.off)~#mini{opacity:0}
+#hint{position:fixed;inset-inline:0;bottom:calc(210px + var(--b));text-align:center;font-size:21px;pointer-events:none;text-shadow:0 1px 14px #000,0 0 4px #000;padding:0 24px}
+@media(max-width:640px){#foot{grid-template-columns:minmax(0,1fr)}#act{justify-content:space-between}#opts{justify-content:flex-start;margin-inline-start:-12px}#top{justify-content:center}#names{order:2}#hint{bottom:calc(290px + var(--b))}}
+@media(max-height:460px){#opts{flex-wrap:nowrap}#hour{font-size:48px;line-height:1.2}#date{display:none}}
+</style>
+<div id="hud" class="ui off">
+  <div id="top"><div id="places" role="group" aria-label="الجدار"></div><button id="names">ما هذا الضوء؟</button></div>
+  <div id="foot">
+    <div><div id="big"><span id="hour"></span><time id="time"></time></div><div id="line"></div><div id="date"></div></div>
+    <div id="act"><div id="opts"><button id="sound" aria-pressed="true">الصوت</button><button id="lapse">يومٌ في دقيقة</button><button id="sit">اجلس ١٠ دقائق</button><button id="openbox">العلبة</button></div><button id="shot" aria-label="التقط ضوء اللحظة"></button></div>
+    <div id="day"><button id="now"></button><input id="scrub" type="range" min="0" max="1439" step="1" aria-label="ساعة اليوم"></div>
+  </div>
+</div>
+<div id="mini" class="ui off"></div>
+<div id="hint" class="ui off" role="status"></div>
+
+<style>
+.sheet{position:fixed;inset:0;overflow-y:auto;overscroll-behavior:contain;padding:calc(18px + var(--t)) max(18px,5vw) calc(48px + var(--b));background:rgba(17,13,9,.97)}
+.sheet>header{display:flex;justify-content:space-between;align-items:center;max-width:1060px;margin:0 auto 10px}
+.sheet h2{font:400 clamp(40px,6vmin,56px)/1.4 Ruqaa,serif}
+.sheet main{max-width:1060px;margin:0 auto}
+#box{background:#1d2320}
+#box h3{font-size:24px;margin:26px 0 12px;color:#c4ccc1}
+#box .row{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:18px 16px}
+.print{background:var(--paper);color:var(--pencil);padding:8px 8px 6px;min-height:0;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.45);display:block;width:100%;font-size:18px;line-height:1.35}
+.print i{display:block;aspect-ratio:4/5;background:#cfc9bc center/cover;margin-bottom:5px}
+#box footer{max-width:1060px;margin:34px auto 0;color:#c4ccc1;font-size:19px}#box footer button{padding-inline:0 22px}
+#empty{max-width:30em;margin:14vh auto 0;text-align:center;font-size:23px}
+#empty i{display:block;width:150px;aspect-ratio:4/5;margin:0 auto 26px;border:2px dashed #7d897e}
+#view{display:grid;place-items:center;background:rgba(14,11,8,.95)}
+#view>div{width:min(420px,100%,calc((100dvh - 285px)*.8));min-width:min(290px,100%);display:grid;gap:10px}
+#card{background:var(--paper);color:var(--pencil);padding:14px 14px 10px;box-shadow:0 18px 60px rgba(0,0,0,.6);text-align:center}
+#dev{aspect-ratio:4/5;background:#e4dfd3;overflow:hidden}
+#dev img{width:100%;height:100%;display:block}
+#dev.wet img{animation:dev 4.2s ease-out both}
+@keyframes dev{0%{opacity:0;filter:contrast(.3) brightness(1.7)}25%{opacity:.25}100%{opacity:1;filter:none}}
+#cap{padding-top:8px;font-size:21px;line-height:1.35}
+#cap b{font:400 30px/1.45 Ruqaa,serif;display:block}
+#back{width:100%;resize:none;background:none;border:0;border-bottom:1.5px solid rgba(243,230,208,.4);padding:8px 2px;font-size:20px;line-height:1.5;height:48px;border-radius:0}
+#back::placeholder{color:var(--soft);opacity:1}
+#vact{display:flex;flex-wrap:wrap;justify-content:space-between}
+#vact button:first-child{padding-inline-start:0}
+</style>
+<section id="box" class="sheet ui off" aria-label="العلبة"><header><h2>العلبة</h2><button data-close>أغلق</button></header><main id="months"></main><footer><button id="dump">احفظ نسخة من العلبة</button><button id="load">استرجع نسخة</button><input id="pick" type="file" accept=".json,application/json" hidden></footer></section>
+
+<style>
+#words dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 26px;margin:0 0 30px;align-items:baseline}
+#words dt{font:400 36px/1.55 Ruqaa,serif;color:var(--soft)}
+#words dd{margin:0;font-size:22px;color:var(--soft);max-width:36em}
+#words .on{color:var(--ink)}
+#words h3{font:400 34px/1.6 Ruqaa,serif;margin-top:18px}
+#words main>p{max-width:36em;margin-bottom:14px;font-size:21px}
+#clock{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));margin:6px 0 24px;border-top:1px solid rgba(243,230,208,.22)}
+#clock button{text-align:start;padding:7px 2px;border-bottom:1px solid rgba(243,230,208,.22);font-size:23px;color:var(--soft);min-height:52px;line-height:1.3}
+#clock small{display:block;font-size:17px}
+#clock button.on{color:var(--wall);background:var(--ink);padding-inline-start:10px}
+#dates button{display:block;width:100%;text-align:start;padding:14px 0;border-bottom:1px solid rgba(243,230,208,.22);font-size:21px;line-height:1.5}
+#dates b{display:block;font-weight:500;font-size:25px}
+#dates span{color:var(--soft);display:block;max-width:36em}
+</style>
+<section id="words" class="sheet ui off" aria-label="ما هذا الضوء؟"><header><h2>ما هذا الضوء؟</h2><button data-close>أغلق</button></header><main>
+  <h3>ما هذه الصفحة؟</h3>
+  <p>ساعةٌ من ضوء. ما على الجدار هو ضوء هذه الدقيقة في المدينة التي اخترتها: الشمس في موضعها الحقيقي الآن، أو القمر ليلًا. تنتقل البقعة على الجدار مع مرور اليوم وتميل ويتغيّر لونها، فتعرف الوقت بنظرة، وتحتها الساعة بالأرقام. إذا سحبت الجدار ذهبتَ إلى وقتٍ آخر، وزرّ «عُد إلى الآن» يرجعك.</p>
+  <p>«اجلس ١٠ دقائق» يخفي كلَّ كتابة ويُسكت العود ويترك الضوء والريح، ثم ينبّهك العود عند النهاية.</p>
+  <h3>أسماء الظلّ</h3>
+  <dl id="defs"></dl>
+  <h3>أربعٌ وعشرون ساعة</h3>
+  <p>هذه أسماء ساعات النهار والليل كما نقلها الثعالبي في «فقه اللغة». ولأنه لم يحدّد لها دقائق، قُسم ما بين الشروق والغروب هنا اثني عشر قسمًا متساويًا، وكذلك الليل؛ فتطول الساعة صيفًا وتقصر شتاءً. المس اسمًا تذهب إلى ضوئه.</p>
+  <div id="clock"></div>
+  <h3>مواعيد</h3>
+  <div id="dates"></div>
+  <h3>ما الذي تراه</h3>
+  <p>موضع الشمس والقمر محسوبٌ لهذه الدقيقة، وطور القمر حقيقي. أما الشجرة فتنبت كلَّ يومٍ على هيئةٍ لا تتكرّر، والريح والغيم من صنع الصفحة لا من نشرة الطقس.</p>
+  <p>بقع الضوء المستديرة ليست رسمًا: كلُّ فُرجةٍ بين الأوراق تعمل كثقب كاميرا، فتطبع على الجدار صورةَ قرص الشمس. واليابانيون يسمّون هذا الضوء «كوموريبي»، وكان هيراياما في فيلم <bdi>Perfect Days</bdi> يصوّره كلَّ يومٍ في استراحة الغداء.</p>
+  <p>والعود لا تسجيل فيه: أوتاره معادلات، وأرباع نغماته مضبوطة، ولا تبدأ جملةٌ منه في الغالب إلا إذا هبّت الريح. اختيار المقام لكل ساعة اجتهادٌ لا تقليدٌ موروث.</p>
+  <p>تعريفا الظلّ والفيء من مادة «ظلل»، والسمر من مادة «سمر»، في لسان العرب.</p>
+</main></section>
+
+<section id="view" class="sheet ui off" aria-label="الصورة"><div>
+  <div id="card"><div id="dev"></div><div id="cap"></div></div>
+  <textarea id="back" maxlength="280" rows="1" placeholder="سطرٌ على ظهر الصورة، إن شئت" aria-label="سطر على ظهر الصورة"></textarea>
+  <div id="vact"><button id="keep">إلى العلبة</button><button id="save" hidden>نزّلها</button><button id="tear">مزّقها</button></div>
+</div></section>
+
+<script src="js/astro.js"></script>
+<script src="js/trees.js"></script>
+<script src="js/light.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/oud.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
