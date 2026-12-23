@@ -71,6 +71,7 @@ h1,h2,h3,p{margin:0;font-weight:400}
 #opts{display:flex;flex-wrap:wrap;justify-content:flex-end}
 #shot{flex:none;width:68px;height:68px;min-height:68px;border-radius:50%;border:2px solid var(--ink);padding:0;display:grid;place-items:center;margin-inline-start:10px}
 #shot::before{content:"";width:52px;height:52px;border-radius:50%;background:var(--ink);transition:transform .15s}
+#shot{position:relative;margin-bottom:24px}#shot::after{content:"صورة اليوم";position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);white-space:nowrap;font-size:18px;line-height:1.2}
 #shot:active::before{transform:scale(.88)}
 #shot.away{border-style:dashed}#shot.away::before{opacity:.22}
 #day{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center}
@@ -111,7 +112,7 @@ h1,h2,h3,p{margin:0;font-weight:400}
 #empty{max-width:30em;margin:14vh auto 0;text-align:center;font-size:23px}
 #empty i{display:block;width:150px;aspect-ratio:4/5;margin:0 auto 26px;border:2px dashed #7d897e}
 #view{display:grid;place-items:center;background:#0e0b08}
-#view>div{width:min(calc(525px*var(--shape,.8)),100%,calc((100dvh - 285px)*var(--shape,.8)));min-width:min(calc(362px*var(--shape,.8)),100%);display:grid;gap:10px}
+#view>div{width:min(calc(525px*var(--shape,.8)),100%,calc((100dvh - 300px)*var(--shape,.8)));min-width:min(calc(362px*var(--shape,.8)),100%);display:grid;gap:10px}
 #card{background:var(--paper);color:var(--pencil);padding:14px 14px 10px;box-shadow:0 18px 60px rgba(0,0,0,.6);text-align:center}
 #dev{aspect-ratio:var(--shape,.8);background:#e4dfd3;overflow:hidden}
 #dev img{width:100%;height:100%;display:block}
@@ -119,6 +120,7 @@ h1,h2,h3,p{margin:0;font-weight:400}
 @keyframes dev{0%{opacity:0;filter:contrast(.3) brightness(1.7)}25%{opacity:.25}100%{opacity:1;filter:none}}
 #cap{padding-top:8px;font-size:21px;line-height:1.35}
 #cap b{font:400 30px/1.45 Ruqaa,serif;display:block}
+#why{font-size:19px;line-height:1.4;color:var(--soft);text-align:center;text-wrap:balance}
 #back{width:100%;resize:none;background:none;border:0;border-bottom:1.5px solid rgba(243,230,208,.4);padding:8px 2px;font-size:20px;line-height:1.5;height:48px;border-radius:0}
 #back::placeholder{color:var(--soft);opacity:1}
 #vact{display:flex;flex-wrap:wrap;justify-content:space-between}
@@ -167,6 +169,9 @@ h1,h2,h3,p{margin:0;font-weight:400}
   <p>«اجلس ١٠ دقائق» يخفي كلَّ كتابة ويُسكت العود ويترك الضوء والريح، ثم ينبّهك العود عند النهاية.</p>
   <h3 id="aboutof"></h3>
   <p id="about"></p>
+  <h3>صورة اليوم</h3>
+  <p>الدائرة أسفل الجدار كاميرا. تلتقط ضوء هذه اللحظة كما يظهر على الشاشة، بالأبيض والأسود، ثم تتحمّض الصورة ببطء. وهي لا تلتقط إلا الحاضر، ولكلِّ يومٍ صورةٌ واحدة، وعلى ظهرها مكانٌ لسطرٍ واحد.</p>
+  <p>صورةٌ واحدة لا تقول كثيرًا. لكنها مع الأيام تصير دفترًا من الضوء: يومٌ غائم، وليلةُ بدر، ومدينةٌ خطرت على البال. <span id="where"></span></p>
   <h3>أسماء الظلّ</h3>
   <dl id="defs"></dl>
   <h3>أربعٌ وعشرون ساعة</h3>
@@ -179,10 +184,12 @@ h1,h2,h3,p{margin:0;font-weight:400}
   <p>بقع الضوء المستديرة ليست رسمًا: كلُّ فُرجةٍ بين الأوراق تعمل كثقب كاميرا، فتطبع على الجدار صورةَ قرص الشمس. واليابانيون يسمّون هذا الضوء «كوموريبي»، وكان هيراياما في فيلم <bdi>Perfect Days</bdi> يصوّره كلَّ يومٍ في استراحة الغداء.</p>
   <p>والعود لا تسجيل فيه: أوتاره معادلات، وأرباع نغماته مضبوطة، ولا تبدأ جملةٌ منه في الغالب إلا إذا هبّت الريح. اختيار المقام لكلِّ ساعةٍ وبلدٍ اجتهادٌ لا تقليدٌ موروث.</p>
   <p>تعريفا الظلّ والفيء من مادة «ظلل»، والسمر من مادة «سمر»، في لسان العرب.</p>
+  <p>النسخة ١٢</p>
 </main></section>
 
 <section id="view" class="sheet ui off" aria-label="الصورة"><div>
   <div id="card"><div id="dev"></div><div id="cap"></div></div>
+  <p id="why" hidden>هذا ضوء اليوم كما كان على الجدار. لكلِّ يومٍ صورةٌ واحدة تُحفظ في العلبة، وفي ظهرها مكانٌ لسطر.</p>
   <textarea id="back" maxlength="280" rows="1" placeholder="سطرٌ على ظهر الصورة، إن شئت" aria-label="سطر على ظهر الصورة"></textarea>
   <div id="vact"><button id="keep">إلى العلبة</button><button id="save" hidden>نزّلها</button><button id="tear">مزّقها</button></div>
 </div></section>

@@ -282,8 +282,10 @@ const Light = canvas => {
     vec3 c=a*(uAmb*top*ao*vg*1.05 + L*bump*thrown*mix(1.,ao,.35) + (b1*.07+b2*.24)*uBou*ao);
     c+=b1*.012+b2*.009;
     c*=uExp*uFade;
-    if(uBW>.5){float g=dot(c,vec3(.34,.50,.16))*1.35;g*=pow(g/.42+1e-4,.34);g=1.-exp(-g*2.5);g=pow(g,.4545);g=smoothstep(.02,1.02,g)*.55+g*.45;g+=(h(gl_FragCoord.xy+uSeed)+h(gl_FragCoord.yx+uSeed*17.+91.)-1.)*.085*(1.1-g);c=vec3(g*.985+.012,g*.97+.012,g*.94+.012);}
-    else{float l=dot(c,vec3(.3,.5,.2))+1e-4;c*=pow(l/.42,.34);c=1.-exp(-c*1.55);c=pow(c,vec3(.4545));c=mix(c,smoothstep(0.,1.,c),.30);c+=(h(gl_FragCoord.xy+uSeed)-.5)*.022;}
+    float l=dot(c,vec3(.3,.5,.2))+1e-4;c*=pow(l/.42,.34);c=1.-exp(-c*1.55);c=pow(c,vec3(.4545));c=mix(c,smoothstep(0.,1.,c),.30);
+    // a print is the same picture without its colours: what was dark on the wall stays dark
+    if(uBW>.5){float g=dot(c,vec3(.38,.48,.14));g=mix(g,smoothstep(0.,.96,g),.30);g+=(h(gl_FragCoord.xy+uSeed)+h(gl_FragCoord.yx+uSeed*17.+91.)-1.)*.060*(.35+g);c=vec3(g*.985+.010,g*.97+.010,g*.94+.010);}
+    else c+=(h(gl_FragCoord.xy+uSeed)-.5)*.022;
     o=vec4(c,1);
   }`;
 

@@ -166,11 +166,11 @@
   $('towns').onclick = () => { towns(); open('cities'); }; $('find').addEventListener('input', towns);
 
   // ---- the weather there now, from Open-Meteo. Without it the page makes up a mild one of its own
-  const wx = store.get('wx', {}); let wxOff = false;   // kept, so that opening the page again within the hour asks nothing
+  const wx = store.get('wx', {}); let wxOff = false, asking = null;   // kept, so that opening the page again within the hour asks nothing
   function weather() {
     const k = place.id, w = wx[k], n = Date.now(); if (!wxOff && (!w || n - w.asked > 36e5)) {
       wx[k] = { ...w, asked: n }; const stop = new AbortController(); setTimeout(() => stop.abort(), 9000);
-      fetch(`https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lng}&current=cloud_cover,wind_speed_10m,precipitation&wind_speed_unit=ms`, { signal: stop.signal }).then(r => r.ok ? r.json() : Promise.reject(r.status))
+      asking = fetch(`https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lng}&current=cloud_cover,wind_speed_10m,precipitation&wind_speed_unit=ms`, { signal: stop.signal }).then(r => r.ok ? r.json() : Promise.reject(r.status))
         .then(j => { const c = j.current || {}; if (![c.cloud_cover, c.wind_speed_10m, c.precipitation].every(Number.isFinite)) return; wx[k] = { asked: n, got: n, c: c.cloud_cover / 100, w: c.wind_speed_10m, r: c.precipitation }; store.set('wx', wx); shown = ''; }).catch(() => { if (inClaude) wxOff = true; });
     }
     return w?.got && n - w.got < 9e6 ? { c: w.c, w: w.w, r: w.r } : null;
@@ -198,6 +198,7 @@
     const d = $('defs'); d.replaceChildren(); for (const k in WORDS) { const on = k === info.word ? 'on' : ''; d.append(el('dt', WORDS[k][0], on), el('dd', WORDS[k][1], on)); }
     const c = $('clock'); c.replaceChildren(); Scene.HOURS.forEach((h, i) => { const b = el('button', h, i === info.hour ? 'on' : ''); b.append(el('small', timeAt(hourAt(i, 0), place))); b.onclick = () => { close('words'); const t = hourAt(i); cut(() => go(t)); show(); }; c.append(b); });
     $('about').textContent = Scene.WALLS[place.wall].about; $('aboutof').textContent = `جدار ${Scene.WALLS[place.wall].name}`;
+    $('where').textContent = inClaude ? 'وتُحفظ الصور في «العلبة»، ولا يراها أحدٌ غيرك.' : 'وتُحفظ الصور في «العلبة» داخل هذا المتصفّح وحده، فلا يراها أحد. وقد يمحوها المتصفّح إن طال الغياب، فإضافة الصفحة إلى الشاشة الرئيسية أبقى لها، وفي أسفل العلبة زرٌّ لحفظ نسخة.';
     $('wxnote').textContent = wx[place.id]?.got ? 'والغيم والريح والمطر من طقس المدينة الآن، من Open-Meteo.' : 'والريح والغيم من صنع الصفحة، فلم يصلها طقس المدينة.'; dates(); open('words');
   };
   function hourAt(i, part = .5) { // a point inside the named hour, nearest to where we are
@@ -242,7 +243,7 @@
   function look(k, wet) {
     current = k; fresh = !!wet; const f = photos[k], url = develop(f, 960, 'print').c.toDataURL('image/jpeg', .93), im = new Image(); im.src = url; im.alt = 'صورة الضوء'; $('view').style.setProperty('--shape', shapeOf(f));
     $('dev').className = wet ? 'wet' : ''; $('dev').replaceChildren(im); const c = caption(f); $('cap').replaceChildren(el('b', c.a), el('div', `${c.t}، ${c.b}`), el('div', c.d));
-    $('back').value = f.line || ''; $('keep').textContent = wet ? 'إلى العلبة' : 'أغلق'; $('tear').textContent = wet && spare ? 'أبقِ صورة اليوم السابقة' : 'مزّقها'; $('tear').dataset.sure = ''; open('view');
+    $('back').value = f.line || ''; $('keep').textContent = wet ? 'إلى العلبة' : 'أغلق'; $('why').hidden = !wet || !!store.get('shown'); if (wet) store.set('shown', 1); $('tear').textContent = wet && spare ? 'أبقِ صورة اليوم السابقة' : 'مزّقها'; $('tear').dataset.sure = ''; open('view');
   }
   $('shot').onclick = () => {
     if (travel || lapse) { hint('الكاميرا لا تلتقط إلا الحاضر'); cut(present); return show(); }
@@ -306,11 +307,15 @@
     } catch (e) { console.warn(e); }
   })();
 
-  if (!inClaude && location.protocol === 'https:' && 'serviceWorker' in navigator) navigator.serviceWorker.register(SET ? '../sw.js' : 'sw.js').catch(() => { });
+  if (!inClaude && location.protocol === 'https:' && 'serviceWorker' in navigator) {
+    // a newer copy takes the place of the kept one by itself: at once if nobody has touched the wall yet, else at the next opening
+    const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; if (!entered) location.reload(); else hint('وصلت نسخةٌ أحدث، وتظهر عند الفتح القادم'); });
+    navigator.serviceWorker.register(SET ? '../sw.js' : 'sw.js').catch(() => { });
+  }
   addEventListener('hashchange', () => { const p = known(location.hash.slice(1)); if (p && (!SET || mine.some(c => c.id === p.id)) && p.id !== place.id) move(p); });
   // a still of this moment for the Mac's desktop: it waits a little for the weather, draws once and ends
   async function desk(w, h) {
-    weather(); for (let i = 0; i < 16 && !wxOff && !wx[place.id]?.got; i++) await new Promise(r => setTimeout(r, 250));
+    weather(); if (asking) await Promise.race([asking, new Promise(r => setTimeout(r, 4000))]);
     const sc = Scene.at(Date.now(), clock(), place, null, weather()); return R ? R.draw(sc, { name: 'desk', w, h, q: .6 }).toDataURL('image/jpeg', .9) : null;
   }
   setSound(); places(); mark();
