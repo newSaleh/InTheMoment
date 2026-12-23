@@ -102,7 +102,7 @@
 
   // ---- sound
   let ctx = null, oud, air, loud = MAC && MAC.mode !== 'window' ? !!MAC.sound : store.get('oud', true), next = 0, started = 0;
-  let voice = store.get('voice', 'solo'), own = null, ownGain = null, ownName = store.get('ownname', ''), flow = false;   // solo, three, taqsim, own (a recording kept on this device) or air
+  let voice = store.get('voice', SET?.voice || 'solo'), own = null, ownGain = null, ownName = store.get('ownname', ''), flow = false;   // solo, three, taqsim, own (a recording kept on this device) or air
   const MODE = i => MAQAM[Scene.WALLS[place.wall].maqam?.[Math.floor(i / 6)] || (i < 4 ? 'rast' : i < 6 ? 'nahawand' : i < 9 ? 'bayati' : i < 12 ? 'hijaz' : i < 15 ? 'kurd' : i < 20 ? 'nahawand' : 'saba')];
   // on an iPhone the page's sound would obey the silent switch: "playback" says that it is meant to be heard
   const session = on => { try { if (navigator.audioSession) navigator.audioSession.type = on ? 'playback' : 'auto'; } catch { } };
