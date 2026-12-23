@@ -1,5 +1,7 @@
 {
   const $ = id => document.getElementById(id), HOUR = 36e5, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // inside the Mac app: {mode: 'window' | 'idle' | 'sit' | 'print', sound}
+  const MAC = window.FAYMAC, QUIET = MAC?.mode === 'idle' || MAC?.mode === 'sit', tell = m => { try { window.webkit.messageHandlers.fay.postMessage(m); } catch { } };
   const SET = window.FAY, KEY = SET ? SET.key : 'fay.';   // a page made of a few chosen places keeps its own box
   const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(KEY + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch { } } };
   const at = (id, wall) => Scene.place(id, wall), SHAM = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
@@ -92,7 +94,7 @@
   const mark = () => { const away = !!(travel || lapse); $('now').hidden = !away; $('shot').classList.toggle('away', away); shown = ''; };
 
   // ---- sound
-  let ctx = null, oud, air, loud = store.get('oud', true), next = 0, started = 0;
+  let ctx = null, oud, air, loud = MAC && MAC.mode !== 'window' ? !!MAC.sound : store.get('oud', true), next = 0, started = 0;
   const MODE = i => MAQAM[Scene.WALLS[place.wall].maqam?.[Math.floor(i / 6)] || (i < 4 ? 'rast' : i < 6 ? 'nahawand' : i < 9 ? 'bayati' : i < 12 ? 'hijaz' : i < 15 ? 'kurd' : i < 20 ? 'nahawand' : 'saba')];
   // on an iPhone the page's sound would obey the silent switch: "playback" says that it is meant to be heard
   const session = on => { try { if (navigator.audioSession) navigator.audioSession.type = on ? 'playback' : 'auto'; } catch { } };
@@ -117,7 +119,7 @@
 
   // ---- showing and hiding the words on the wall
   let entered = false, sitting = 0, hideT = 0, hintT = 0;
-  const show = () => { if (!entered || sitting) return; $('hud').classList.remove('off'); clearTimeout(hideT); hideT = setTimeout(() => { if ($('hud').contains(document.activeElement) && document.activeElement.matches(':focus-visible')) return show(); $('hud').classList.add('off'); }, 9000); };
+  const show = () => { if (!entered || sitting || QUIET) return; $('hud').classList.remove('off'); clearTimeout(hideT); hideT = setTimeout(() => { if ($('hud').contains(document.activeElement) && document.activeElement.matches(':focus-visible')) return show(); $('hud').classList.add('off'); }, 9000); };
   const hint = (t, ms = 4200) => { $('hint').textContent = t; $('hint').classList.remove('off'); clearTimeout(hintT); hintT = setTimeout(() => $('hint').classList.add('off'), ms); };
   function enter() { entered = true; $('mini').classList.remove('off'); $('intro').classList.add('off'); wake(); setTimeout(() => { show(); if (!store.get('told')) { hint('هذا ضوء اللحظة. اسحب الجدار يمينًا أو يسارًا لترى وقتًا آخر', 7000); store.set('told', 1); } if (SET) setTimeout(() => hint(Scene.WALLS[place.wall].about, 8000), store.get('seen') ? 600 : 7800); store.set('seen', 1); }, 1800); }
 
@@ -140,7 +142,7 @@
   $('scrub').addEventListener('change', () => { scrubbing = false; });
   $('now').onclick = () => { cut(present); show(); };
   $('lapse').onclick = () => { const from = nowMs(); lapse = { from, t0: performance.now(), dur: 6e4, day: Scene.parts(from, place).day }; travel = null; mark(); clearTimeout(hideT); $('hud').classList.add('off'); };
-  const move = (p, then) => cut(() => { place = p; store.set('place', p.id); places(); mark(); then?.(); });
+  const move = (p, then) => cut(() => { place = p; store.set('place', p.id); tell({ place: p.id }); places(); mark(); then?.(); });
   const places = () => {
     const list = mine.map(c => known(c.id)); if (!list.some(p => p.id === place.id)) list.unshift(place); // a city that a widget or a link brought here
     $('places').replaceChildren(...list.map(p => { const b = el('button', mine.find(c => c.id === p.id)?.label || p.name); b.id = 'p-' + p.id; b.setAttribute('aria-pressed', p.id === place.id); b.onclick = () => { if (p.id !== place.id) { move(p); if (SET) hint(Scene.WALLS[p.wall].about, 8000); } show(); }; return b; }));
@@ -164,12 +166,12 @@
   $('towns').onclick = () => { towns(); open('cities'); }; $('find').addEventListener('input', towns);
 
   // ---- the weather there now, from Open-Meteo. Without it the page makes up a mild one of its own
-  const wx = {}; let wxOff = false;
+  const wx = store.get('wx', {}); let wxOff = false;   // kept, so that opening the page again within the hour asks nothing
   function weather() {
     const k = place.id, w = wx[k], n = Date.now(); if (!wxOff && (!w || n - w.asked > 36e5)) {
       wx[k] = { ...w, asked: n }; const stop = new AbortController(); setTimeout(() => stop.abort(), 9000);
       fetch(`https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lng}&current=cloud_cover,wind_speed_10m,precipitation&wind_speed_unit=ms`, { signal: stop.signal }).then(r => r.ok ? r.json() : Promise.reject(r.status))
-        .then(j => { const c = j.current || {}; if (![c.cloud_cover, c.wind_speed_10m, c.precipitation].every(Number.isFinite)) return; wx[k] = { asked: n, got: n, c: c.cloud_cover / 100, w: c.wind_speed_10m, r: c.precipitation }; shown = ''; }).catch(() => { if (inClaude) wxOff = true; });
+        .then(j => { const c = j.current || {}; if (![c.cloud_cover, c.wind_speed_10m, c.precipitation].every(Number.isFinite)) return; wx[k] = { asked: n, got: n, c: c.cloud_cover / 100, w: c.wind_speed_10m, r: c.precipitation }; store.set('wx', wx); shown = ''; }).catch(() => { if (inClaude) wxOff = true; });
     }
     return w?.got && n - w.got < 9e6 ? { c: w.c, w: w.w, r: w.r } : null;
   }
@@ -180,7 +182,7 @@
   function rise(done) {
     clearTimeout(sitting); sitting = 0; touched = performance.now(); awake(false); $('mini').classList.remove('off');
     if (ctx && ctx.state === 'running') { const t = ctx.currentTime; if (done) { oud.master.gain.cancelScheduledValues(t); oud.master.gain.setValueAtTime(2.3, t); oud.bell(MODE(info.hour), t + .1); next = t + 14; } else if (loud) { oud.master.gain.setTargetAtTime(2.3, t, 1); next = t + 4; } }
-    hint(done ? 'تمّت العشر' : 'توقّفت الجلسة', done ? 7000 : 2600); if (!done) show();
+    if (MAC?.mode === 'sit') tell({ sat: !!done }); hint(done ? 'تمّت العشر' : 'توقّفت الجلسة', done ? 7000 : 2600); if (!done) show();
   }
   $('sit').onclick = () => {
     if (travel || lapse) cut(present); wake(); awake(true); if (ctx) { oud.master.gain.cancelScheduledValues(ctx.currentTime); oud.master.gain.setTargetAtTime(0, ctx.currentTime, .5); next = ctx.currentTime + 1e6; }
@@ -269,6 +271,7 @@
   // ---- a copy of the box that the person keeps
   let saver = null; const inClaude = !!window.claude?.use;
   async function give(name, blob) {
+    if (MAC) { const r = new FileReader(); r.onload = () => tell({ save: name, data: r.result.split(',')[1] }); return r.readAsDataURL(blob); }
     if (saver) return saver.save({ filename: name, data: blob }); if (inClaude) return hint('الحفظ غير متاح هنا');
     const f = new File([blob], name, { type: blob.type }); if (navigator.canShare?.({ files: [f] }) && matchMedia('(pointer: coarse)').matches) return navigator.share({ files: [f] });
     const a = el('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000);
@@ -300,6 +303,15 @@
 
   if (!inClaude && location.protocol === 'https:' && 'serviceWorker' in navigator) navigator.serviceWorker.register(SET ? '../sw.js' : 'sw.js').catch(() => { });
   addEventListener('hashchange', () => { const p = known(location.hash.slice(1)); if (p && (!SET || mine.some(c => c.id === p.id)) && p.id !== place.id) move(p); });
-  setSound(); places(); mark(); requestAnimationFrame(frame);
-  window.fay = { go, present, get info() { return info; }, get photos() { return photos; } };
+  // a still of this moment for the Mac's desktop: it waits a little for the weather, draws once and ends
+  async function desk(w, h) {
+    weather(); for (let i = 0; i < 16 && !wxOff && !wx[place.id]?.got; i++) await new Promise(r => setTimeout(r, 250));
+    const sc = Scene.at(Date.now(), clock(), place, null, weather()); return R ? R.draw(sc, { name: 'desk', w, h, q: .6 }).toDataURL('image/jpeg', .9) : null;
+  }
+  setSound(); places(); mark();
+  if (MAC?.mode !== 'print') requestAnimationFrame(frame);
+  if (QUIET) { // no words but the hour in the corner, and no pointer
+    entered = true; document.body.style.cursor = cv.style.cursor = 'none'; $('intro').hidden = true; $('mini').classList.remove('off'); wake(); if (MAC.mode === 'sit') $('sit').onclick();
+  }
+  window.fay = { desk, go, present, get info() { return info; }, get photos() { return photos; } };
 }
