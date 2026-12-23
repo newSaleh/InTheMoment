@@ -51,7 +51,7 @@ const Light = canvas => {
   const FL = `#version 300 es
   precision highp float; precision highp int; out vec4 o;
   uniform sampler2D uOcc; uniform vec3 uS[48]; uniform int uN,uPlace; uniform vec2 uRes,uView,uC; uniform vec3 uM;
-  uniform vec4 uRad; uniform vec2 uIds; uniform vec3 uOx,uLod,uCol; uniform float uOy,uT,uCup,uSoft;${noise}
+  uniform vec4 uRad; uniform vec2 uIds; uniform vec3 uOx,uLod,uCol; uniform float uOy,uT,uCup,uSoft,uRain,uSun;${noise}
   #define E uSoft
   float bx(vec2 p,vec2 h){vec2 d=abs(p)-h;return max(d.x,d.y);}
   float op(float d){return smoothstep(E,-E,d);}          // 1 where open
@@ -89,13 +89,20 @@ const Light = canvas => {
       a*=1.-op(abs(t.x)-.012); a*=1.-op(abs(q.y+.30)-.012);
       a+=op(length(q-vec2(0,1.0))-.17)*(1.-op(abs(q.x)-.01))*(1.-op(abs(q.y-1.0)-.01));
       c=vec3(a);
+    }else if(uPlace==4){                                  // New York: a tall double-hung sash
+      float a=op(bx(q-vec2(0,-.02),vec2(.53,1.02)));
+      a*=1.-op(abs(q.x)-.013); a*=1.-op(abs(q.y-.02)-.036); c=vec3(a);
+    }else if(uPlace==5){                                  // Seattle: small panes over one large one
+      float a=op(bx(q-vec2(0,-.02),vec2(.68,.94)));
+      a*=1.-op(abs(q.y-.30)-.028); if(q.y>.30){a*=1.-op(abs(abs(q.x)-.34)-.013);a*=1.-op(abs(q.x)-.013);a*=1.-op(abs(q.y-.61)-.013);}
+      c=vec3(a);
     }else{                                                // Tokyo: a lattice of thin cedar bars
       float a=op(bx(q-vec2(0,-.05),vec2(.80,.98)));
       float k=q.x/.145; a*=1.-op(abs(fract(k)-.5)*.145-.019);
       a*=1.-op(abs(abs(q.y+.05)-.52)-.022); c=vec3(a);
     }
     if(uCup>.0&&id==0.){                                  // a cup on the sill, before three o'clock
-      float sill=uPlace==0?-1.06:uPlace==1?-1.08:uPlace==2?-1.14:-1.03;
+      float sill=uPlace==0?-1.06:uPlace==4?-1.04:uPlace==5?-.96:uPlace==1?-1.08:uPlace==2?-1.14:-1.03;
       vec2 p=q-vec2(uPlace==2?.36:.30,sill); float w=.088+.05*p.y+.06*p.y*p.y*3.;
       float d=max(abs(p.x)-w,abs(p.y-.105)-.095);
       d=min(d,abs(length((p-vec2(.128,.115))*vec2(1.,.86))-.045)-.011);
@@ -105,7 +112,24 @@ const Light = canvas => {
         float n=vn(vec2(p.x*9.,s*5.-uT*.75)); c*=1.-uCup*.5*smoothstep(.035+.10*s,.0,abs(x))*(1.-s/.95)*(.35+n);}
       c*=1.-uCup*op(d);
     }
+    if(uRain>.01&&c.x+c.y+c.z>.004){                      // water on the glass: each drop is a small lens
+      vec2 g=q+vec2(id*7.3+31.,17.); vec2 u=g/.082,i=floor(u); vec2 r=h2(i);
+      if(h1(i+3.1)<.62*uRain){float R=.016+.022*r.y*r.y,l=length((fract(u)-.5-(r-.5)*.5)*.082*vec2(1.,.86))/R; c*=l<1.?mix(1.9,.22,smoothstep(.35,.98,l)):1.;}
+      float w=.135,k=floor(g.x/w); vec2 s=h2(vec2(k,5.)); if(s.x<.75*uRain){
+        float n=9.+floor(26.*s.y),y=1.35-fract(h1(vec2(k,9.))+uT*n/600.)*2.9,x=(fract(g.x/w)-.5)*w+.022*sin(q.y*9.+s.x*40.)+.014*sin(q.y*23.+s.y*9.);
+        float dy=q.y-y,R=.028+.014*s.y,l=length(vec2(x,dy*(dy>0.?.55:1.)))/R; c*=l<1.?mix(2.1,.16,smoothstep(.3,.98,l)):1.;
+        if(dy>0.&&dy<.75)c*=1.-.5*smoothstep(.012,.003,abs(abs(x)-.015))*(1.-dy/.75);}
+    }
     return c;
+  }
+  float esc(vec2 p){                                      // the fire escape outside: a landing, its rail, and the stair
+    p.x=mod(p.x+1.78,3.56)-1.78; float s=1.-op(abs(p.y+.60)-.030);
+    if(p.y>-.60&&p.y<-.10)s*=1.-op(abs(fract(p.x/.125)-.5)*.125-.0095);
+    s*=1.-op(abs(p.y+.10)-.017); s*=1.-op(abs(p.y+.52)-.008);
+    float d=p.y-(p.x*.82+.34); if(p.y>-.58){ s*=1.-op(abs(d)-.032); s*=1.-op(abs(d-.27)-.032);
+      if(d>0.&&d<.27)s*=1.-op(abs(fract(p.y/.150)-.5)*.150-.019);
+      s*=1.-op(abs(d-.80)-.013); if(d>.27&&d<.80)s*=1.-op(abs(fract(p.x/.42)-.5)*.42-.009); }
+    return s;
   }
   void main(){
     vec2 p=(gl_FragCoord.xy/uRes*2.-1.)*uView, d=p-uC;
@@ -117,6 +141,7 @@ const Light = canvas => {
       vec2 e=uS[i].xy*jr;
       vec3 w=win(q+e*uRad.w);
       if(w.x+w.y+w.z<.004)continue;
+      if(uPlace==4)w*=esc(q+e*uRad.w*1.35+vec2(.35+uSun*.30,.02));
       vec2 b=q*vec2(.125,.25)+.5; vec2 k=e*vec2(.125,.25);
       float t=textureLod(uOcc,b+k*uRad.x+vec2(uOx.x,uOy),uLod.x).r;
       t*=textureLod(uOcc,b+k*uRad.y+vec2(uOx.y,uOy*.7),uLod.y).g;
@@ -147,6 +172,13 @@ const Light = canvas => {
       vec2 e=min(f,1.-f)*vec2(len,ch); float j=min(e.x,e.y)+.006*(mi-.5); float m=smoothstep(.006,.022,j);
       float id=h1(i+2.),pk=fbm(p*vec2(15.,21.)+id*30.); h=.34*m+.26*pk+.10*hi+.10*id;
       c=mix(vec3(.70,.60,.46),vec3(.86,.78,.64),id*.55+lo*.45); c*=.86+.22*pk; c=mix(vec3(.55,.47,.36),c,m);
+    }else if(uPlace==4){                                    // old brick
+      float ch=.150,row=floor(p.y/ch),len=.46; vec2 g=vec2(p.x/len+.5*mod(row,2.)+.02*h1(vec2(row,3.)),p.y/ch),i=floor(g),f=fract(g);
+      vec2 e=min(f,1.-f)*vec2(len,ch); float j=min(e.x,e.y)+.010*(mi-.5)+.004*(hi-.5),m=smoothstep(.007,.017,j),id=h1(i+2.),id2=h1(i+9.);
+      h=.22*m+.22*hi+.16*mi+.12*id2; c=mix(vec3(.40,.17,.115),vec3(.60,.30,.205),id*.8+lo*.35); c=mix(c,vec3(.30,.15,.12),step(.90,id2)*.7); c*=.80+.34*hi; c=mix(vec3(.37,.30,.25)*(.8+.3*hi),c,m);
+    }else if(uPlace==5){                                    // painted boards
+      float ch=.335,row=floor(p.y/ch),f=fract(p.y/ch)*ch,m=smoothstep(.004,.013,min(f,ch-f)),gn=fbm(vec2(p.x*1.6+row*7.,p.y*38.)),br=fbm(vec2(p.x*7.,p.y*120.+row));
+      h=.36*m+.16*gn+.10*br+.05*mi; c=mix(vec3(.55,.60,.57),vec3(.67,.71,.67),lo*.6+.4*h1(vec2(row,4.))); c*=.90+.12*gn+.05*br; c=mix(vec3(.38,.41,.40),c,m);
     }else{
       h=.22*mi+.20*hi+.10*gr+.1*lo; c=mix(vec3(.55,.51,.38),vec3(.66,.61,.47),lo); c*=.93+.09*hi+.05*gr;
       float s=flecks(p,48.); c=mix(c,vec3(.36,.31,.21),.30*s);
@@ -281,7 +313,7 @@ const Light = canvas => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, s.lf); gl.viewport(0, 0, s.lw, s.lh); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
     const L = P.light.u; gl.useProgram(P.light.p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, occ); gl.uniform1i(L.uOcc, 0);
-    gl.uniform2f(L.uRes, s.lw, s.lh); gl.uniform2f(L.uIds, ...(fr ? fr.ids : [-1, 1])); gl.uniform2f(L.uView, ...view); gl.uniform1i(L.uPlace, sc.place); gl.uniform1f(L.uT, sc.T); gl.uniform1f(L.uCup, sc.cup);
+    gl.uniform2f(L.uRes, s.lw, s.lh); gl.uniform2f(L.uIds, ...(fr ? fr.ids : [-1, 1])); gl.uniform2f(L.uView, ...view); gl.uniform1i(L.uPlace, sc.place); gl.uniform1f(L.uT, sc.T); gl.uniform1f(L.uCup, sc.cup); gl.uniform1f(L.uRain, sc.rain || 0);
     let dir = [0, 0];
     for (const o of sc.sources) {
       const n = disc(o.lit, o.dim ?? 1); if (!n) continue;
@@ -292,7 +324,7 @@ const Light = canvas => {
       const R = [.105 * k, .034 * k, .010 * k];
       gl.uniform4f(L.uRad, ...R, .014 * k); gl.uniform1f(L.uSoft, Math.max(.007, .006 * k));
       gl.uniform3f(L.uLod, ...R.map(r => Math.max(0, Math.log2(r * 256 * 1.77 / Math.sqrt(o.lit ? 40 : 24)) - .35)));
-      gl.uniform3f(L.uOx, o.d * 2.3 / 8, o.d * 1.25 / 8, o.d * .42 / 8); gl.uniform1f(L.uOy, (e - .5) * .16);
+      gl.uniform1f(L.uSun, o.d); gl.uniform3f(L.uOx, o.d * 2.3 / 8, o.d * 1.25 / 8, o.d * .42 / 8); gl.uniform1f(L.uOy, (e - .5) * .16);
       gl.uniform3f(L.uCol, ...o.col); gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (!dir[0] && !dir[1]) dir = [-(o.d || .15) * 1.2 - .2, .55 + .6 * e];
     }
@@ -300,7 +332,7 @@ const Light = canvas => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, opt.name ? s.of : null); gl.viewport(0, 0, w, h);
     const C = P.comp.u; gl.useProgram(P.comp.p); gl.uniform1i(C.uL, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, s.wt); gl.uniform1i(C.uWall, 1); gl.activeTexture(gl.TEXTURE0);
     gl.uniform2f(C.uRes, w, h); const px = Math.max(1, h / 900); gl.uniform2f(C.uPx, px / w, px / h); gl.uniform2f(C.uDir, ...dir);
-    gl.uniform3f(C.uAmb, ...sc.amb); gl.uniform3f(C.uBou, ...sc.bou); gl.uniform1f(C.uExp, sc.exp); gl.uniform1f(C.uSeed, opt.seed ?? (sc.T * 7.3 % 10)); gl.uniform1f(C.uBW, opt.bw ? 1 : 0); gl.uniform1f(C.uBump, [4.2, 4.6, 3.4, 2.2][sc.place]); gl.uniform1f(C.uFade, sc.fade ?? 1);
+    gl.uniform3f(C.uAmb, ...sc.amb); gl.uniform3f(C.uBou, ...sc.bou); gl.uniform1f(C.uExp, sc.exp); gl.uniform1f(C.uSeed, opt.seed ?? (sc.T * 7.3 % 10)); gl.uniform1f(C.uBW, opt.bw ? 1 : 0); gl.uniform1f(C.uBump, [4.2, 4.6, 3.4, 2.2, 4.2, 3.4][sc.place]); gl.uniform1f(C.uFade, sc.fade ?? 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (!opt.name) return;
     const px8 = new Uint8ClampedArray(w * h * 4), row = w * 4; gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(px8.buffer));

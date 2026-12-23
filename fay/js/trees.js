@@ -34,6 +34,14 @@ const Trees = (() => {
       v.push(0, -.008, .4, -.008, .4, .008, 0, -.008, .4, .008, 0, .008);
       return v;
     })(),
+    plane: (() => { // London plane: broad, five shallow lobes
+      const c = [[0, 0], [.10, .20], [-.04, .40], [.22, .36], [.30, .56], [.46, .36], [.62, .44], [.66, .22], [1, 0], [.66, -.22], [.62, -.44], [.46, -.36], [.30, -.56], [.22, -.36], [-.04, -.40], [.10, -.20]], v = [];
+      for (let i = 0; i < c.length; i++) v.push(.36, 0, ...c[i], ...c[(i + 1) % c.length]); v.push(-.22, -.008, .1, -.008, .1, .008, -.22, -.008, .1, .008, -.22, .008); return v;
+    })(),
+    fir: (() => { // a flat spray of needles
+      const v = [0, -.010, 1, 0, 0, .010]; for (let i = 0; i < 26; i++) for (const k of [-1, 1]) { const x = .03 + i / 27, l = .165 * (1 - .55 * x), a = k * (1.05 - .35 * x), c = Math.cos(a), s = Math.sin(a), w = .0075; v.push(x - w, 0, x + w, 0, x + l * c, l * s); } return v;
+    })(),
+    firfar: [0, -.13, .5, -.10, .5, .10, 0, -.13, .5, .10, 0, .13, .5, -.10, 1, 0, .5, .10],
     talh: (() => { // a whole bipinnate leaf of tiny leaflets
       const v = [], tri = (a, b, c) => v.push(...a, ...b, ...c);
       const el = (x, y, a, l, w) => { const c = Math.cos(a), s = Math.sin(a), P = (u, k) => [x + u * l * c - k * w * s, y + u * l * s + k * w * c]; tri(P(0, 0), P(.45, 1), P(.45, -1)); tri(P(1, 0), P(.45, 1), P(.45, -1)); };
@@ -147,6 +155,26 @@ const Trees = (() => {
         };
         crown(.18, 5); spread(0, 9, br); spread(1, 7, br); spread(2, 2, br);
       },
+      plane() {
+        const br = (L, x) => {
+          const y = rr(.3, 2.3), B = base(x, y, .85);
+          limb(L, B, x, y, rr(-2.9, -.2), rr(1.8, 3.1), .042, 20, rr(-.5, .5), .13, (i, X, Y, D, t) => {
+            const sd = i % 2 ? 1 : -1;
+            limb(L, B, X, Y, D + sd * rr(.5, 1), rr(.4, .9) * (1.15 - .6 * t), .012, 6, -sd * rr(0, .5), .2, (j, u, v, e) => { leaf('plane', L, B, u, v, e + (j % 2 ? 1 : -1) * rr(.4, 1.2), rr(.22, .34)); });
+            if (r() < .10) { const l = rr(.16, .28); seg(L, B, X, Y, X, Y - l, .006, .005); leaf('round', L, B, X, Y - l, -1.57, .085); } // the hanging seed balls stay all winter
+          });
+        };
+        crown(.17, 3.6); spread(0, 7, br); spread(1, 5, br); spread(2, 2, br);
+      },
+      fir() {
+        const br = (L, x, i) => {
+          const right = r() < .5, y = rr(-.6, 2.1), B = base(right ? x + 1.2 : x - 1.2, y, .7), dir = right ? PI + rr(-.1, .45) : rr(-.45, .1);
+          limb(L, B, B.x, y, dir, rr(1.9, 3), .040, 20, (right ? 1 : -1) * rr(.1, .5), .05, (j, X, Y, D, t) => {
+            for (const k of [-1, 1]) { const len = rr(.42, .78) * (1.15 - .75 * t); leaf(L ? 'fir' : 'firfar', L, B, X, Y, D + k * rr(.55, .95), len); if (len > .5) leaf(L ? 'fir' : 'firfar', L, B, X + .12 * Math.cos(D + k * .8), Y + .12 * Math.sin(D + k * .8), D + k * rr(.1, .4), len * .7); }
+          });
+        };
+        crown(.15, 3.8); spread(0, 11, br); spread(1, 8, br); spread(2, 3, br);
+      },
       palm() {
         const br = (L, x, i) => {
           const right = i % 2, y = rr(-.9, 2.1), px = x - (right ? 1.4 : -1.4), B = base(px, y, .55);
@@ -166,6 +194,6 @@ const Trees = (() => {
 
   const smooth = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
   // How much of the foliage is on the tree on a given day of the year (1..366)
-  const foliage = (sp, doy) => sp !== 'maple' ? 1 : doy < 200 ? smooth(88, 118, doy) : 1 - .94 * smooth(322, 362, doy) - .06 * smooth(362, 380, doy);
+  const foliage = (sp, doy) => sp === 'plane' ? (doy < 200 ? .03 + .97 * smooth(102, 132, doy) : 1 - .97 * smooth(312, 346, doy)) : sp !== 'maple' ? 1 : doy < 200 ? smooth(88, 118, doy) : 1 - .94 * smooth(322, 362, doy) - .06 * smooth(362, 380, doy);
   return { mesh, make, foliage, hash, rng };
 })();

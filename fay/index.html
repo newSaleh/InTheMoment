@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>فيء</title>
-<meta name="claude:search" content="جدارٌ يقع عليه ضوء اللحظة الحاضرة: شمس الرياض أو حراز أو عمّان أو طوكيو وقمرها محسوبان فلكيًّا، يمرّان بنافذة وأوراق شجر تحرّكها الريح، مع عود مولَّد حسابيًّا. عليه الساعة واسمها العربي القديم. تُسحب الشاشة ليتحرّك النهار ثم يُعاد إلى الآن، وتُلتقط صورة واحدة في اليوم وتُحفظ في علبة. A living wall of komorebi, dappled light and shadow, an ambient art clock.">
+<meta name="claude:search" content="جدارٌ يقع عليه ضوء اللحظة الحاضرة: شمس المدينة وقمرها محسوبان فلكيًّا، من الرياض وحراز وعمّان وطوكيو ونيويورك وسياتل أو أي مدينة تضيفها، يمرّان بنافذة وأوراق شجر تحرّكها الريح، مع عود مولَّد حسابيًّا. عليه الساعة واسمها العربي القديم. تُسحب الشاشة ليتحرّك النهار ثم يُعاد إلى الآن، وتُلتقط صورة واحدة في اليوم وتُحفظ في علبة. A living wall of komorebi, dappled light and shadow, an ambient art clock.">
 <meta name="theme-color" content="#15110d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -50,12 +50,14 @@ h1,h2,h3,p{margin:0;font-weight:400}
 #hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;text-shadow:0 1px 12px rgba(0,0,0,.75);background:linear-gradient(rgba(10,7,4,.62),transparent 24%,transparent 46%,rgba(10,7,4,.62) 72%,rgba(10,7,4,.90))}
 #hud button,#hud input{pointer-events:auto}
 #top{display:flex;flex-wrap:wrap;justify-content:space-between;padding:calc(10px + var(--t)) clamp(6px,2.4vw,28px) 0}
-#places{display:flex}
-#places button{color:var(--soft);font-size:21px}
+#places{display:flex;overflow-x:auto;scrollbar-width:none;max-width:100%}
+#places::-webkit-scrollbar{display:none}
+#places button{flex:none;color:var(--soft);font-size:21px}
+#top{pointer-events:none}#places{pointer-events:auto}#more{flex:none}
 #places button[aria-pressed=true]{color:var(--ink);text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:9px}
 #foot{padding:0 clamp(18px,3.4vw,44px) calc(16px + var(--b));display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:4px 18px}
 #hour{font:400 clamp(58px,10.5vmin,104px)/1.32 Ruqaa,serif}
-#big{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .5em}
+#big{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .5em;padding-bottom:.35em}
 #time{font-size:clamp(34px,5.6vmin,54px);font-weight:500;line-height:1.1;font-variant-numeric:tabular-nums}
 #line{font-size:21px;line-height:1.35}
 #date{font-size:19px;color:var(--soft);line-height:1.4}
@@ -75,11 +77,11 @@ h1,h2,h3,p{margin:0;font-weight:400}
 #mini{position:fixed;bottom:calc(20px + var(--b));inset-inline-start:clamp(18px,3.4vw,44px);font-size:24px;font-weight:500;pointer-events:none;text-shadow:0 1px 10px #000,0 0 3px #000}
 #hud:not(.off)~#mini{opacity:0}
 #hint{position:fixed;inset-inline:0;bottom:calc(210px + var(--b));text-align:center;font-size:21px;pointer-events:none;text-shadow:0 1px 14px #000,0 0 4px #000;padding:0 24px}
-@media(max-width:640px){#foot{grid-template-columns:minmax(0,1fr)}#act{justify-content:space-between}#opts{justify-content:flex-start;margin-inline-start:-12px}#top{justify-content:center}#names{order:2}#hint{bottom:calc(290px + var(--b))}}
+@media(max-width:640px){#foot{grid-template-columns:minmax(0,1fr)}#act{justify-content:space-between}#opts{justify-content:flex-start;margin-inline-start:-12px}#top{flex-direction:column;align-items:stretch}#more{display:flex;justify-content:space-between}#hint{bottom:calc(290px + var(--b))}}
 @media(max-height:460px){#opts{flex-wrap:nowrap}#hour{font-size:48px;line-height:1.2}#date{display:none}}
 </style>
 <div id="hud" class="ui off">
-  <div id="top"><div id="places" role="group" aria-label="الجدار"></div><button id="names">ما هذا الضوء؟</button></div>
+  <div id="top"><div id="places" role="group" aria-label="المدينة"></div><div id="more"><button id="towns">المدن</button><button id="names">ما هذا الضوء؟</button></div></div>
   <div id="foot">
     <div><div id="big"><span id="hour"></span><time id="time"></time></div><div id="line"></div><div id="date"></div></div>
     <div id="act"><div id="opts"><button id="sound" aria-pressed="true">الصوت</button><button id="lapse">يومٌ في دقيقة</button><button id="sit">اجلس ١٠ دقائق</button><button id="openbox">العلبة</button></div><button id="shot" aria-label="التقط ضوء اللحظة"></button></div>
@@ -90,7 +92,7 @@ h1,h2,h3,p{margin:0;font-weight:400}
 <div id="hint" class="ui off" role="status"></div>
 
 <style>
-.sheet{position:fixed;inset:0;overflow-y:auto;overscroll-behavior:contain;padding:calc(18px + var(--t)) max(18px,5vw) calc(48px + var(--b));background:rgba(17,13,9,.97)}
+.sheet{position:fixed;inset:0;overflow-y:auto;overscroll-behavior:contain;padding:calc(18px + var(--t)) max(18px,5vw) calc(48px + var(--b));background:#110d09}
 .sheet>header{display:flex;justify-content:space-between;align-items:center;max-width:1060px;margin:0 auto 10px}
 .sheet h2{font:400 clamp(40px,6vmin,56px)/1.4 Ruqaa,serif}
 .sheet main{max-width:1060px;margin:0 auto}
@@ -102,7 +104,7 @@ h1,h2,h3,p{margin:0;font-weight:400}
 #box footer{max-width:1060px;margin:34px auto 0;color:#c4ccc1;font-size:19px}#box footer button{padding-inline:0 22px}
 #empty{max-width:30em;margin:14vh auto 0;text-align:center;font-size:23px}
 #empty i{display:block;width:150px;aspect-ratio:4/5;margin:0 auto 26px;border:2px dashed #7d897e}
-#view{display:grid;place-items:center;background:rgba(14,11,8,.95)}
+#view{display:grid;place-items:center;background:#0e0b08}
 #view>div{width:min(420px,100%,calc((100dvh - 285px)*.8));min-width:min(290px,100%);display:grid;gap:10px}
 #card{background:var(--paper);color:var(--pencil);padding:14px 14px 10px;box-shadow:0 18px 60px rgba(0,0,0,.6);text-align:center}
 #dev{aspect-ratio:4/5;background:#e4dfd3;overflow:hidden}
@@ -133,6 +135,26 @@ h1,h2,h3,p{margin:0;font-weight:400}
 #dates b{display:block;font-weight:500;font-size:25px}
 #dates span{color:var(--soft);display:block;max-width:36em}
 </style>
+<style>
+#cities .city{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:0 6px;border-bottom:1px solid rgba(243,230,208,.22);padding:6px 0}
+#cities .city>button:first-child{text-align:start;padding:4px 0;font-size:25px;line-height:1.3}
+#cities .city small{display:block;font-size:19px;color:var(--soft)}
+#cities select{font:inherit;color:inherit;background:#17120e;border:1px solid rgba(243,230,208,.4);border-radius:8px;min-height:44px;padding:0 10px;font-size:19px}
+#cities h3{font:400 32px/1.6 Ruqaa,serif;margin-top:26px}
+#find{width:100%;background:none;border:0;border-bottom:1.5px solid rgba(243,230,208,.5);padding:8px 2px;font-size:23px;border-radius:0;min-height:48px}
+#find::placeholder{color:var(--soft);opacity:1}
+#found{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0 18px;margin-top:8px}
+#found button{text-align:start;padding:6px 2px;font-size:22px;border-bottom:1px solid rgba(243,230,208,.18);min-height:48px}
+#cities p{max-width:36em;color:var(--soft);font-size:20px}
+</style>
+<section id="cities" class="sheet ui off" aria-label="المدن"><header><h2>المدن</h2><button data-close>أغلق</button></header><main>
+  <div id="mine"></div>
+  <h3>أضف مدينة</h3>
+  <label for="find" hidden>ابحث عن مدينة</label><input id="find" type="search" autocomplete="off" placeholder="اسم المدينة، بالعربية أو الإنجليزية">
+  <div id="found"></div>
+  <p style="margin-top:26px">لكلِّ مدينةٍ شمسُها وقمرها وساعتها، وتختار لها الجدار الذي تحبّ من الجدران الستة. وفي الويدجت: اضغط عليه مطوّلًا، ثم Edit Widget، واختر المدينة.</p>
+</main></section>
+
 <section id="words" class="sheet ui off" aria-label="ما هذا الضوء؟"><header><h2>ما هذا الضوء؟</h2><button data-close>أغلق</button></header><main>
   <h3>ما هذه الصفحة؟</h3>
   <p>ساعةٌ من ضوء. ما على الجدار هو ضوء هذه الدقيقة في المدينة التي اخترتها: الشمس في موضعها الحقيقي الآن، أو القمر ليلًا. تنتقل البقعة على الجدار مع مرور اليوم وتميل ويتغيّر لونها، فتعرف الوقت بنظرة، وتحتها الساعة بالأرقام. إذا سحبت الجدار ذهبتَ إلى وقتٍ آخر، وزرّ «عُد إلى الآن» يرجعك.</p>
@@ -145,7 +167,7 @@ h1,h2,h3,p{margin:0;font-weight:400}
   <h3>مواعيد</h3>
   <div id="dates"></div>
   <h3>ما الذي تراه</h3>
-  <p>موضع الشمس والقمر محسوبٌ لهذه الدقيقة، وطور القمر حقيقي. أما الشجرة فتنبت كلَّ يومٍ على هيئةٍ لا تتكرّر، والريح والغيم من صنع الصفحة لا من نشرة الطقس.</p>
+  <p>موضع الشمس والقمر محسوبٌ لهذه الدقيقة، وطور القمر حقيقي. أما الشجرة فتنبت كلَّ يومٍ على هيئةٍ لا تتكرّر. <span id="wxnote"></span></p>
   <p>بقع الضوء المستديرة ليست رسمًا: كلُّ فُرجةٍ بين الأوراق تعمل كثقب كاميرا، فتطبع على الجدار صورةَ قرص الشمس. واليابانيون يسمّون هذا الضوء «كوموريبي»، وكان هيراياما في فيلم <bdi>Perfect Days</bdi> يصوّره كلَّ يومٍ في استراحة الغداء.</p>
   <p>والعود لا تسجيل فيه: أوتاره معادلات، وأرباع نغماته مضبوطة، ولا تبدأ جملةٌ منه في الغالب إلا إذا هبّت الريح. اختيار المقام لكل ساعة اجتهادٌ لا تقليدٌ موروث.</p>
   <p>تعريفا الظلّ والفيء من مادة «ظلل»، والسمر من مادة «سمر»، في لسان العرب.</p>
@@ -160,6 +182,7 @@ h1,h2,h3,p{margin:0;font-weight:400}
 <script src="js/astro.js"></script>
 <script src="js/trees.js"></script>
 <script src="js/light.js"></script>
+<script src="js/cities.js"></script>
 <script src="js/scene.js"></script>
 <script src="js/oud.js"></script>
 <script src="js/app.js"></script>

@@ -1,7 +1,7 @@
 {
   const $ = id => document.getElementById(id), HOUR = 36e5, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('fay.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('fay.' + k, JSON.stringify(v)); } catch { } } };
-  const P = Scene.PLACES, SHAM = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
+  const at = (id, wall) => Scene.place(id, wall), SHAM = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
   const WORDS = {
     'ظل': ['ظِلّ', 'ظلُّ أوّل النهار، من الشروق إلى الزوال.'],
     'فيء': ['فَيْء', 'الظلُّ بعد الزوال. سُمّي فيئًا لأنه فاء، أي رجع من جانبٍ إلى جانب.'],
@@ -21,7 +21,10 @@
   const photoDay = (ms, p) => Scene.parts(ms, p).day; // a day ends at midnight
 
   // ---- time: `base` is where we have travelled to, or null for the present
-  let place = P.find(p => p.id === location.hash.slice(1)) || P.find(p => p.id === store.get('place')) || P[0], travel = null, lapse = null, vel = 0;
+  // the person's own cities, each with a wall of their choice
+  let mine = store.get('cities', null)?.filter(c => at(c.id)) || []; if (!mine.length) mine = Scene.PLACES.map(p => ({ id: p.id, wall: p.wall }));
+  const known = id => at(id, mine.find(c => c.id === id)?.wall);
+  let place = known(location.hash.slice(1)) || known(store.get('place')) || known(mine[0].id), travel = null, lapse = null, vel = 0;
   const clock = () => still ? 1234 : Date.now() / 1000 % 864000;
   const nowMs = () => { const n = performance.now(); if (lapse) return lapse.from + (n - lapse.t0) / lapse.dur * 24 * HOUR; return travel ? travel.ms + (n - travel.t0) : Date.now(); };
   const go = ms => { lapse = null; travel = { ms, t0: performance.now() }; mark(); };
@@ -39,7 +42,7 @@
 
   let fade = still ? 1 : 0, aim = 1, then = null, last = 0, slow = 0, info = null, shown = '', lastWall = 0;
   const cut = fn => { aim = 0; then = fn; };       // dip to dark, change the wall, and come back
-  const covered = () => ['box', 'words', 'view'].some(i => !$(i).classList.contains('off'));
+  const covered = () => ['box', 'words', 'cities', 'view'].some(i => !$(i).classList.contains('off'));
   function frame(n) {
     requestAnimationFrame(frame); if (dead) return;
     const dt = n - last; if (dt < 30) return; last = n; const s = Math.min(dt, 100) / 1000;
@@ -49,13 +52,13 @@
     if (lapse && n - lapse.t0 > lapse.dur) { present(); show(); }
     fade += Math.sign(aim - fade) * Math.min(Math.abs(aim - fade), s * (aim ? .55 : 2.6)); if (!aim && fade <= .001 && then) { then(); then = null; aim = 1; }
     if (covered() && n - lastWall < 900) return; lastWall = n;
-    const sc = Scene.at(nowMs(), clock(), place, lapse?.day); info = sc.info; sc.fade = fade * fade * (3 - 2 * fade); R.draw(sc);
+    const sc = Scene.at(nowMs(), clock(), place, lapse?.day, travel || lapse ? null : weather()); info = sc.info; sc.fade = fade * fade * (3 - 2 * fade); R.draw(sc);
     label(); music(sc);
   }
   function label() {
     const L = info.local, k = [Math.floor(L.h * 60 + .001), Math.floor(Date.now() / 6e4), info.name, info.word, info.tree, place.id, L.day, !!travel, !!lapse].join(); if (document.activeElement !== $('scrub') || !scrubbing) $('scrub').value = Math.round(L.h * 60);
     if (k === shown) return; shown = k; const ms = nowMs();
-    $('hour').textContent = info.name; $('time').textContent = time(L.h); $('mini').textContent = `${time(L.h)}، ${info.name}`; $('now').textContent = `عُد إلى الآن، ${timeAt(Date.now(), place)}`; $('line').textContent = `${WORDS[info.word][0]}، ${info.tree}، ${place.name}`;
+    $('hour').textContent = info.name; $('time').textContent = time(L.h); $('mini').textContent = `${time(L.h)}، ${info.name}`; $('now').textContent = `عُد إلى الآن، ${timeAt(Date.now(), place)}`; $('line').textContent = [WORDS[info.word][0], info.tree, place.name, sky()].filter(Boolean).join('، ');
     $('date').textContent = `${week(ms, place)} ${hijri(ms, place)}، ${miladi(L)}${travel || lapse ? ' ' + ar(L.y) : ''}`;
     if (!entered) { $('iword').textContent = WORDS[info.word][0]; $('idef').textContent = WORDS[info.word][1]; $('iwhen').textContent = `هذا ضوء ${place.name} الآن، ${time(L.h)}`; }
   }
@@ -106,8 +109,39 @@
   $('scrub').addEventListener('change', () => { scrubbing = false; });
   $('now').onclick = () => { cut(present); show(); };
   $('lapse').onclick = () => { const from = nowMs(); lapse = { from, t0: performance.now(), dur: 6e4, day: Scene.parts(from, place).day }; travel = null; mark(); clearTimeout(hideT); $('hud').classList.add('off'); };
-  for (const p of P) { const b = el('button', p.name); b.id = 'p-' + p.id; b.onclick = () => { if (p !== place) cut(() => { place = p; store.set('place', p.id); places(); mark(); }); show(); }; $('places').append(b); }
-  const places = () => P.forEach(p => $('p-' + p.id).setAttribute('aria-pressed', p === place));
+  const move = (p, then) => cut(() => { place = p; store.set('place', p.id); places(); mark(); then?.(); });
+  const places = () => {
+    const list = mine.map(c => known(c.id)); if (!list.some(p => p.id === place.id)) list.unshift(place); // a city that a widget or a link brought here
+    $('places').replaceChildren(...list.map(p => { const b = el('button', p.name); b.id = 'p-' + p.id; b.setAttribute('aria-pressed', p.id === place.id); b.onclick = () => { if (p.id !== place.id) move(p); show(); }; return b; }));
+    $('p-' + place.id)?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  };
+
+  // ---- cities
+  const plain = x => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u064b-\u065f\u0670'’]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/^ال/, '').trim();
+  const saveMine = () => { store.set('cities', mine); places(); towns(); };
+  function towns() {
+    $('mine').replaceChildren(...mine.map((c, i) => {
+      const p = known(c.id), d = el('div', null, 'city'), b = el('button', p.name), s = el('select'), x = el('button', 'أزِل'); b.append(el('small', `${timeAt(Date.now(), p)}، ${week(Date.now(), p)}`)); b.onclick = () => { close('cities'); if (p.id !== place.id) move(p); show(); };
+      s.id = 'wall-' + c.id; s.setAttribute('aria-label', `جدار ${p.name}`); Scene.WALLS.forEach((w, k) => { const o = el('option', 'جدار ' + w.name); o.value = k; o.selected = k === p.wall; s.append(o); });
+      s.onchange = () => { mine[i] = { id: c.id, wall: +s.value }; if (place.id === c.id) { const q = known(c.id); cut(() => { place = q; places(); mark(); }); } saveMine(); };
+      x.hidden = mine.length < 2; x.setAttribute('aria-label', `أزِل ${p.name}`); x.onclick = () => { mine.splice(i, 1); if (place.id === c.id) move(known(mine[0].id)); saveMine(); }; d.append(b, s, x); return d;
+    }));
+    const q = plain($('find').value), have = new Set(mine.map(c => c.id)), hits = CITIES.filter(c => !have.has(c[0]) && (!q || plain(c[1]).includes(q) || plain(c[2]).includes(q))).slice(0, q ? 24 : 12);
+    $('found').replaceChildren(...(hits.length ? hits.map(c => { const b = el('button', c[1]); b.id = 'add-' + c[0]; b.onclick = () => { mine.push({ id: c[0], wall: c[6] }); $('find').value = ''; saveMine(); }; return b; }) : [el('p', 'ليست في القائمة. جرّب مدينةً قريبة منها.')]));
+  }
+  $('towns').onclick = () => { towns(); open('cities'); }; $('find').addEventListener('input', towns);
+
+  // ---- the weather there now, from Open-Meteo. Without it the page makes up a mild one of its own
+  const wx = {}; let wxOff = false;
+  function weather() {
+    const k = place.id, w = wx[k], n = Date.now(); if (!wxOff && (!w || n - w.asked > 12e5)) {
+      wx[k] = { ...w, asked: n }; const stop = new AbortController(); setTimeout(() => stop.abort(), 9000);
+      fetch(`https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lng}&current=cloud_cover,wind_speed_10m,precipitation&wind_speed_unit=ms`, { signal: stop.signal }).then(r => r.ok ? r.json() : Promise.reject(r.status))
+        .then(j => { const c = j.current || {}; if (![c.cloud_cover, c.wind_speed_10m, c.precipitation].every(Number.isFinite)) return; wx[k] = { asked: n, got: n, c: c.cloud_cover / 100, w: c.wind_speed_10m, r: c.precipitation }; shown = ''; }).catch(() => { if (inClaude) wxOff = true; });
+    }
+    return w?.got && n - w.got < 54e5 ? { c: w.c, w: w.w, r: w.r } : null;
+  }
+  const sky = () => { const w = wx[place.id]; if (!w?.got || travel || lapse) return ''; return w.r > .02 ? 'مطر' : w.c > .8 ? 'غائم' : w.c > .35 ? 'غيمٌ متفرّق' : 'صحو'; };
 
   // ---- ten minutes with nothing to do
   let lock = null; const awake = async on => { try { if (on) lock = await navigator.wakeLock?.request('screen'); else { await lock?.release(); lock = null; } } catch { } };
@@ -123,39 +157,39 @@
 
   // ---- sheets
   let ret = null; const open = id => { ret = document.activeElement; $(id).classList.remove('off'); $(id).scrollTop = 0; clearTimeout(hideT); $('hud').classList.add('off'); }, close = id => { $(id).classList.add('off'); ret?.focus?.({ preventScroll: true }); };
-  const closeTop = () => { for (const i of ['view', 'words', 'box']) if (!$(i).classList.contains('off')) { i === 'view' ? shut() : close(i); return; } };
+  const closeTop = () => { for (const i of ['view', 'words', 'cities', 'box']) if (!$(i).classList.contains('off')) { i === 'view' ? shut() : close(i); return; } };
   document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { close(b.closest('.sheet').id); show(); });
 
   $('names').onclick = () => {
     const d = $('defs'); d.replaceChildren(); for (const k in WORDS) { const on = k === info.word ? 'on' : ''; d.append(el('dt', WORDS[k][0], on), el('dd', WORDS[k][1], on)); }
     const c = $('clock'); c.replaceChildren(); Scene.HOURS.forEach((h, i) => { const b = el('button', h, i === info.hour ? 'on' : ''); b.append(el('small', timeAt(hourAt(i, 0), place))); b.onclick = () => { close('words'); const t = hourAt(i); cut(() => go(t)); show(); }; c.append(b); });
-    dates(); open('words');
+    $('wxnote').textContent = wx[place.id]?.got ? 'والغيم والريح والمطر من طقس المدينة الآن، من Open-Meteo.' : 'والريح والغيم من صنع الصفحة، فلم يصلها طقس المدينة.'; dates(); open('words');
   };
   function hourAt(i, part = .5) { // a point inside the named hour, nearest to where we are
     const sp = info.span, want = i < 12, k = i % 12 + part; if (sp.up === want) return sp.a + (sp.b - sp.a) * k / 12;
     const nx = Astro.span(sp.b + 6e4, place); return nx.a + (nx.b - nx.a) * k / 12;
   }
-  function fullMoon() { let best = 0, at = 0; const s = Date.now() - 12 * HOUR; for (let i = 0; i < 32 * 8; i++) { const t = s + i * 3 * HOUR, l = Astro.sky(t, P[0]).moon.lit; if (l > best) { best = l; at = t; } else if (best > .985 && l < best - .02) break; } return at; }
+  function fullMoon() { let best = 0, at = 0; const s = Date.now() - 12 * HOUR; for (let i = 0; i < 32 * 8; i++) { const t = s + i * 3 * HOUR, l = Astro.sky(t, place).moon.lit; if (l > best) { best = l; at = t; } else if (best > .985 && l < best - .02) break; } return at; }
   const dayAt = (ms, p, h) => { const L = Scene.parts(ms, p); return ms + (h - L.h) * HOUR; };
   function dates() {
-    const box = $('dates'); box.replaceChildren(); const add = (t, s, p, ms) => { const b = el('button'); b.append(el('b', t), el('span', s)); b.onclick = () => { close('words'); cut(() => { place = p; places(); go(ms); }); show(); }; box.append(b); };
+    const box = $('dates'); box.replaceChildren(); const add = (t, s, p, ms) => { const b = el('button'); b.append(el('b', t), el('span', s)); b.onclick = () => { close('words'); cut(() => { place = p; places(); go(ms); }); show(); }; box.append(b); }, R0 = known('riyadh'), H0 = known('haraz'), T0 = known('tokyo');
     let m = fullMoon(), at = dayAt(m, place, 22); if (Math.abs(at + 24 * HOUR - m) < Math.abs(at - m)) at += 24 * HOUR; if (Math.abs(at - 24 * HOUR - m) < Math.abs(at - m)) at -= 24 * HOUR;
     const L = Scene.parts(at, place), today = Scene.parts(Date.now(), place).day === L.day;
     add(today ? 'الليلة، ليلة البدر' : `ليلة ${week(at, place)} ${miladi(L)}، ليلة البدر`, 'السمر في أتمّه: ظلُّ قمرٍ كامل على الجدار.', place, at);
     if (Date.now() < Date.UTC(2027, 7, 3)) {
-      add('الاثنين ٢ آب (أغسطس) ٢٠٢٧، كسوفٌ في الرياض', 'عند ١:٣٣ ظهرًا يُحجب نحو ثلاثة أرباع الشمس، فتنقلب كلُّ بقعةِ ضوءٍ هلالًا. وستراه يومها تحت أيّ شجرة. انظر إلى الأرض لا إلى الشمس.', P[0], Date.UTC(2027, 7, 2, 10, 33));
-      add('اليوم نفسه من حراز', 'يكاد القرص يختفي كلّه، وتمرّ أهلّة الضوء من زجاج القمريّات.', P[1], Date.UTC(2027, 7, 2, 10, 38));
+      add('الاثنين ٢ آب (أغسطس) ٢٠٢٧، كسوفٌ في الرياض', 'عند ١:٣٣ ظهرًا يُحجب نحو ثلاثة أرباع الشمس، فتنقلب كلُّ بقعةِ ضوءٍ هلالًا. وستراه يومها تحت أيّ شجرة. انظر إلى الأرض لا إلى الشمس.', R0, Date.UTC(2027, 7, 2, 10, 33));
+      add('اليوم نفسه من حراز', 'يكاد القرص يختفي كلّه، وتمرّ أهلّة الضوء من زجاج القمريّات.', H0, Date.UTC(2027, 7, 2, 10, 38));
     }
-    const y = Scene.parts(Date.now(), P[3]); const spring = Date.UTC(y.m > 5 ? y.y + 1 : y.y, 4, 2, 0, 30);
-    add(`أيار (مايو) ${ar(new Date(spring).getUTCFullYear())}، قَيقَب طوكيو`, 'يورق في نيسان ويعرى في كانون. زُره في الفصلين.', P[3], spring);
+    const y = Scene.parts(Date.now(), T0); const spring = Date.UTC(y.m > 5 ? y.y + 1 : y.y, 4, 2, 0, 30);
+    add(`أيار (مايو) ${ar(new Date(spring).getUTCFullYear())}، قَيقَب طوكيو`, 'يورق في نيسان ويعرى في كانون. زُره في الفصلين.', T0, spring);
   }
 
   // ---- one photograph a day. A photograph is only an instant and a wall; the print is made again each time.
   let photos = store.get('box', {}), cloud = null, current = null, fresh = false, spare = null; const prints = new Map();
   const stamp = o => ({ ...o, at: Date.now() });
   const persist = k => { store.set('box', photos); if (cloud) cloud.doc(k).set(photos[k]).catch(e => console.warn('db', e?.code || e)); };
-  function develop(f, w, h, name) { const p = P.find(p => p.id === f.p) || P[0], sc = Scene.at(f.ms, f.t, p); const c = R.draw(sc, { name, w, h, bw: true, q: .7, seed: f.t % 9 }); return { c, info: sc.info, p }; }
-  const caption = f => { const p = P.find(p => p.id === f.p) || P[0], sc = Scene.at(f.ms, f.t, p).info; return { a: sc.name, b: `${WORDS[sc.word][0]}، ${p.name}`, d: `${week(f.ms, p)} ${hijri(f.ms, p)}، ${ar(sc.local.d)} ${SHAM[sc.local.m - 1]} ${ar(sc.local.y)}`, t: time(sc.local.h) }; };
+  function develop(f, w, h, name) { const p = at(f.p, f.v) || known('riyadh'), sc = Scene.at(f.ms, f.t, p, null, f.wx); const c = R.draw(sc, { name, w, h, bw: true, q: .7, seed: f.t % 9 }); return { c, info: sc.info, p }; }
+  const caption = f => { const p = at(f.p, f.v) || known('riyadh'), sc = Scene.at(f.ms, f.t, p, null, f.wx).info; return { a: sc.name, b: `${WORDS[sc.word][0]}، ${p.name}`, d: `${week(f.ms, p)} ${hijri(f.ms, p)}، ${ar(sc.local.d)} ${SHAM[sc.local.m - 1]} ${ar(sc.local.y)}`, t: time(sc.local.h) }; };
   function look(k, wet) {
     current = k; fresh = !!wet; const f = photos[k], url = develop(f, 960, 1200, 'print').c.toDataURL('image/jpeg', .93), im = new Image(); im.src = url; im.alt = 'صورة الضوء';
     $('dev').className = wet ? 'wet' : ''; $('dev').replaceChildren(im); const c = caption(f); $('cap').replaceChildren(el('b', c.a), el('div', `${c.t}، ${c.b}`), el('div', c.d));
@@ -164,7 +198,7 @@
   $('shot').onclick = () => {
     if (travel || lapse) { hint('الكاميرا لا تلتقط إلا الحاضر'); cut(present); return show(); }
     if (dead) return; const ms = Date.now(), k = photoDay(ms, place); spare = photos[k] && !photos[k].gone ? photos[k] : null;
-    photos[k] = stamp({ ms, t: clock(), p: place.id, line: '' }); prints.delete(k); persist(k); click(); clearTimeout(hideT); $('hud').classList.add('off'); aim = 0; then = () => look(k, true);
+    photos[k] = stamp({ ms, t: clock(), p: place.id, v: place.wall, wx: weather(), line: '' }); prints.delete(k); persist(k); click(); clearTimeout(hideT); $('hud').classList.add('off'); aim = 0; then = () => look(k, true);
   };
   let typing = 0; $('back').addEventListener('input', () => { if (!photos[current]) return; photos[current] = stamp({ ...photos[current], line: $('back').value }); store.set('box', photos); clearTimeout(typing); const k = current; typing = setTimeout(() => persist(k), 700); });
   $('back').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); shut(); } });
@@ -199,7 +233,7 @@
   }
   const quiet = p => Promise.resolve(p).catch(e => console.warn(e?.code || e?.name || e));
   const valid = (k, v) => /^\d{4}-\d\d-\d\d$/.test(k) && v && typeof v.at === 'number' && (v.gone || (Number.isFinite(v.ms) && Number.isFinite(v.t)));
-  const clean = v => v.gone ? { gone: true, at: v.at } : { ms: v.ms, t: v.t, p: String(v.p), line: String(v.line || '').slice(0, 280), at: v.at };
+  const clean = v => v.gone ? { gone: true, at: v.at } : { ms: v.ms, t: v.t, p: String(v.p), ...(Number.isInteger(v.v) ? { v: v.v } : {}), ...(v.wx && [v.wx.c, v.wx.w, v.wx.r].every(Number.isFinite) ? { wx: { c: v.wx.c, w: v.wx.w, r: v.wx.r } } : {}), line: String(v.line || '').slice(0, 280), at: v.at };
   $('dump').onclick = () => quiet(give('fay-box.json', new Blob([JSON.stringify(photos)], { type: 'application/json' })));
   $('load').onclick = () => $('pick').click();
   $('pick').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const j = JSON.parse(await f.text()); let n = 0; for (const k in j) if (valid(k, j[k]) && !(photos[k]?.at >= j[k].at)) { photos[k] = clean(j[k]); prints.delete(k); persist(k); n++; } shelves(); hint(n ? `أُضيفت ${ar(n)} من النسخة` : 'لا جديد في هذه النسخة'); } catch { hint('هذا الملف ليس نسخةً من العلبة'); } };
@@ -223,7 +257,7 @@
   })();
 
   if (!inClaude && location.protocol === 'https:' && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
-  addEventListener('hashchange', () => { const p = P.find(p => p.id === location.hash.slice(1)); if (p && p !== place) cut(() => { place = p; places(); mark(); }); });
+  addEventListener('hashchange', () => { const p = known(location.hash.slice(1)); if (p && p.id !== place.id) move(p); });
   setSound(); places(); mark(); requestAnimationFrame(frame);
   window.fay = { go, present, get info() { return info; }, get photos() { return photos; } };
 }
