@@ -92,14 +92,16 @@
   const mark = () => { const away = !!(travel || lapse); $('now').hidden = !away; $('shot').classList.toggle('away', away); shown = ''; };
 
   // ---- sound
-  let ctx = null, oud, air, loud = store.get('sound', true), next = 0, started = 0;
+  let ctx = null, oud, air, loud = store.get('oud', true), next = 0, started = 0;
   const MODE = i => MAQAM[Scene.WALLS[place.wall].maqam?.[Math.floor(i / 6)] || (i < 4 ? 'rast' : i < 6 ? 'nahawand' : i < 9 ? 'bayati' : i < 12 ? 'hijaz' : i < 15 ? 'kurd' : i < 20 ? 'nahawand' : 'saba')];
+  // on an iPhone the page's sound would obey the silent switch: "playback" says that it is meant to be heard
+  const session = on => { try { if (navigator.audioSession) navigator.audioSession.type = on ? 'playback' : 'auto'; } catch { } };
   function wake() {
-    if (!loud) return; if (ctx) { ctx.resume(); return; }
+    if (!loud) return; session(true); if (ctx) { ctx.resume(); return; }
     const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
     ctx = new A(); const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 3; lim.connect(ctx.destination);
-    oud = Oud(ctx, lim); air = Air(ctx, lim); for (const [g, v] of [[oud.master.gain, 2.3], [air.master.gain, .55]]) { g.setValueAtTime(0, ctx.currentTime); g.linearRampToValueAtTime(v, ctx.currentTime + 5); }
-    next = started = ctx.currentTime + 2.2;
+    oud = Oud(ctx, lim); air = Air(ctx, lim); for (const [g, v] of [[oud.master.gain, 2.3], [air.master.gain, .55]]) { g.setValueAtTime(0, ctx.currentTime); g.linearRampToValueAtTime(v, ctx.currentTime + 2.5); }
+    next = started = ctx.currentTime + .7;
   }
   function music(sc) {
     if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime; air.set(sc.wind, !sc.info.up);
@@ -109,7 +111,9 @@
   function click() { if (!ctx || ctx.state !== 'running') return; const b = ctx.createBuffer(1, ctx.sampleRate * .09, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) { const t = i / ctx.sampleRate; d[i] = (Math.random() * 2 - 1) * .28 * (Math.exp(-t * 420) + .7 * Math.exp(-Math.abs(t - .055) * 500)); } const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(); }
   document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : loud && !asleep && ctx.resume(); });
   const setSound = () => { $('sound').setAttribute('aria-pressed', loud); $('sound').textContent = loud ? 'أسكِت العود' : 'أسمِعني العود'; };
-  $('sound').onclick = () => { loud = !loud; store.set('sound', loud); setSound(); loud ? wake() : ctx?.suspend(); };
+  $('sound').onclick = () => { loud = !loud; store.set('oud', loud); setSound(); if (loud) wake(); else { ctx?.suspend(); session(false); } };
+  // a browser lets sound start only by a touch: any touch wakes it, also after a call or another app took it away
+  for (const t of ['touchend', 'click', 'keyup']) addEventListener(t, () => { if (entered && loud && ctx && ctx.state !== 'running' && !document.hidden) ctx.resume(); }, { passive: true });
 
   // ---- showing and hiding the words on the wall
   let entered = false, sitting = 0, hideT = 0, hintT = 0;
