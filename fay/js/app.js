@@ -232,17 +232,22 @@
   let photos = store.get('box', {}), cloud = null, current = null, fresh = false, spare = null; const prints = new Map();
   const stamp = o => ({ ...o, at: Date.now() });
   const persist = k => { store.set('box', photos); if (cloud) cloud.doc(k).set(photos[k]).catch(e => console.warn('db', e?.code || e)); };
-  function develop(f, w, h, name) { const p = at(f.p, f.v) || known('riyadh'), sc = Scene.at(f.ms, f.t, p, null, f.wx); const c = R.draw(sc, { name, w, h, bw: true, q: .7, seed: f.t % 9 }); return { c, info: sc.info, p }; }
+  // the print shows what the screen showed when it was taken, no wider: f.a is that screen's width over its height. Older photographs have none
+  const shapeOf = f => f.a ? Math.min(.8, Math.max(.6, f.a)) : .8;
+  function develop(f, w, name) {
+    const p = at(f.p, f.v) || known('riyadh'), sc = Scene.at(f.ms, f.t, p, null, f.wx), s = shapeOf(f), h = Math.round(w / s); let frame;
+    if (f.a) { const v = f.a >= 1 ? 1.5 : Math.max(1.5, .92 / f.a), side = Math.min(v * f.a, v * s); frame = { v: side / s, ids: [-1, 1], x: 0, y: 0, slip: Math.min(.85, .40 * v * f.a) }; }
+    const c = R.draw(sc, { name, w, h, bw: true, q: .7, seed: f.t % 9, frame }); return { c, info: sc.info, p }; }
   const caption = f => { const p = at(f.p, f.v) || known('riyadh'), sc = Scene.at(f.ms, f.t, p, null, f.wx).info; return { a: sc.name, b: `${WORDS[sc.word][0]}، ${p.name}`, d: `${week(f.ms, p)} ${hijri(f.ms, p)}، ${ar(sc.local.d)} ${SHAM[sc.local.m - 1]} ${ar(sc.local.y)}`, t: time(sc.local.h) }; };
   function look(k, wet) {
-    current = k; fresh = !!wet; const f = photos[k], url = develop(f, 960, 1200, 'print').c.toDataURL('image/jpeg', .93), im = new Image(); im.src = url; im.alt = 'صورة الضوء';
+    current = k; fresh = !!wet; const f = photos[k], url = develop(f, 960, 'print').c.toDataURL('image/jpeg', .93), im = new Image(); im.src = url; im.alt = 'صورة الضوء'; $('view').style.setProperty('--shape', shapeOf(f));
     $('dev').className = wet ? 'wet' : ''; $('dev').replaceChildren(im); const c = caption(f); $('cap').replaceChildren(el('b', c.a), el('div', `${c.t}، ${c.b}`), el('div', c.d));
     $('back').value = f.line || ''; $('keep').textContent = wet ? 'إلى العلبة' : 'أغلق'; $('tear').textContent = wet && spare ? 'أبقِ صورة اليوم السابقة' : 'مزّقها'; $('tear').dataset.sure = ''; open('view');
   }
   $('shot').onclick = () => {
     if (travel || lapse) { hint('الكاميرا لا تلتقط إلا الحاضر'); cut(present); return show(); }
     if (dead) return; const ms = Date.now(), k = photoDay(ms, place); spare = photos[k] && !photos[k].gone ? photos[k] : null;
-    photos[k] = stamp({ ms, t: clock(), p: place.id, v: place.wall, wx: weather(), line: '' }); prints.delete(k); persist(k); click(); clearTimeout(hideT); $('hud').classList.add('off'); aim = 0; then = () => look(k, true);
+    photos[k] = stamp({ ms, t: clock(), p: place.id, v: place.wall, a: +(innerWidth / innerHeight).toFixed(3), wx: weather(), line: '' }); prints.delete(k); persist(k); click(); clearTimeout(hideT); $('hud').classList.add('off'); aim = 0; then = () => look(k, true);
   };
   let typing = 0; $('back').addEventListener('input', () => { if (!photos[current]) return; photos[current] = stamp({ ...photos[current], line: $('back').value }); store.set('box', photos); clearTimeout(typing); const k = current; typing = setTimeout(() => persist(k), 700); });
   $('back').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); shut(); } });
@@ -264,7 +269,7 @@
       const b = el('button', null, 'print'), i = el('i'), c = caption(photos[k]); b.append(i, el('span', `${ar(+k.slice(8))}، ${c.a}`)); b.setAttribute('aria-label', `${c.a}، ${c.d}`); b.onclick = () => look(k); row.append(b);
       prints.has(k) ? i.style.backgroundImage = `url(${prints.get(k)})` : todo.push([k, i]);
     }
-    const work = () => { if (mine !== round || dead || $('box').classList.contains('off')) return; const j = todo.shift(); if (!j) return; const u = develop(photos[j[0]], 320, 400, 'thumb').c.toDataURL('image/jpeg', .86); prints.set(j[0], u); j[1].style.backgroundImage = `url(${u})`; setTimeout(work, 30); };
+    const work = () => { if (mine !== round || dead || $('box').classList.contains('off')) return; const j = todo.shift(); if (!j) return; const u = develop(photos[j[0]], 320, 'thumb').c.toDataURL('image/jpeg', .86); prints.set(j[0], u); j[1].style.backgroundImage = `url(${u})`; setTimeout(work, 30); };
     setTimeout(work, 60);
   }
 
@@ -278,11 +283,11 @@
   }
   const quiet = p => Promise.resolve(p).catch(e => console.warn(e?.code || e?.name || e));
   const valid = (k, v) => /^\d{4}-\d\d-\d\d$/.test(k) && v && typeof v.at === 'number' && (v.gone || (Number.isFinite(v.ms) && Number.isFinite(v.t)));
-  const clean = v => v.gone ? { gone: true, at: v.at } : { ms: v.ms, t: v.t, p: String(v.p), ...(Number.isInteger(v.v) ? { v: v.v } : {}), ...(v.wx && [v.wx.c, v.wx.w, v.wx.r].every(Number.isFinite) ? { wx: { c: v.wx.c, w: v.wx.w, r: v.wx.r } } : {}), line: String(v.line || '').slice(0, 280), at: v.at };
+  const clean = v => v.gone ? { gone: true, at: v.at } : { ms: v.ms, t: v.t, p: String(v.p), ...(Number.isInteger(v.v) ? { v: v.v } : {}), ...(v.a > .2 && v.a < 6 ? { a: v.a } : {}), ...(v.wx && [v.wx.c, v.wx.w, v.wx.r].every(Number.isFinite) ? { wx: { c: v.wx.c, w: v.wx.w, r: v.wx.r } } : {}), line: String(v.line || '').slice(0, 280), at: v.at };
   $('dump').onclick = () => quiet(give('fay-box.json', new Blob([JSON.stringify(photos)], { type: 'application/json' })));
   $('load').onclick = () => $('pick').click();
   $('pick').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const j = JSON.parse(await f.text()); let n = 0; for (const k in j) if (valid(k, j[k]) && !(photos[k]?.at >= j[k].at)) { photos[k] = clean(j[k]); prints.delete(k); persist(k); n++; } shelves(); hint(n ? `أُضيفت ${ar(n)} من النسخة` : 'لا جديد في هذه النسخة'); } catch { hint('هذا الملف ليس نسخةً من العلبة'); } };
-  $('save').onclick = () => develop(photos[current], 1600, 2000, 'big').c.toBlob(b => quiet(give(`fay-${current}.jpg`, b)), 'image/jpeg', .94);
+  $('save').onclick = () => develop(photos[current], 1600, 'big').c.toBlob(b => quiet(give(`fay-${current}.jpg`, b)), 'image/jpeg', .94);
   if (!inClaude) $('save').hidden = false;
 
   // ---- the same box on every device of the same person
@@ -311,7 +316,7 @@
   setSound(); places(); mark();
   if (MAC?.mode !== 'print') requestAnimationFrame(frame);
   if (QUIET) { // no words but the hour in the corner, and no pointer
-    entered = true; document.body.style.cursor = cv.style.cursor = 'none'; $('intro').hidden = true; $('mini').classList.remove('off'); wake(); if (MAC.mode === 'sit') $('sit').onclick();
+    entered = true; document.body.style.cursor = cv.style.cursor = 'none'; $('intro').hidden = true; $('mini').classList.remove('off'); wake(); if (MAC.mode === 'sit') $('sit').onclick(); else if (MAC.hand) hint('للخروج: نقرةٌ أو أيُّ مفتاح', 4500);
   }
   window.fay = { desk, go, present, get info() { return info; }, get photos() { return photos; } };
 }
