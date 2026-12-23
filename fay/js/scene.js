@@ -1,0 +1,59 @@
+// From a place and an instant to what falls on the wall.
+const Scene = (() => {
+  const PLACES = [
+    { id: 'riyadh', name: 'الرياض', lat: 24.71, lng: 46.68, tz: 'Asia/Riyadh', trees: ['palm', 'sidr', 'talh'], cloud: .25 },
+    { id: 'haraz', name: 'حَراز', lat: 15.17, lng: 43.75, tz: 'Asia/Aden', trees: ['coffee'], cloud: .5 },
+    { id: 'amman', name: 'عمّان', lat: 31.95, lng: 35.93, tz: 'Asia/Amman', trees: ['olive'], cloud: .5 },
+    { id: 'tokyo', name: 'طوكيو', lat: 35.68, lng: 139.70, tz: 'Asia/Tokyo', trees: ['maple'], cloud: .4, gain: 1.4 }
+  ];
+  const TREE = { palm: 'نخلة', sidr: 'سِدرة', talh: 'طَلْحة', coffee: 'غصنُ بُنّ', olive: 'زيتونة', maple: 'قَيقَب' };
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+  const fmt = {}, parts = (ms, p) => {
+    const f = fmt[p.id] ??= new Intl.DateTimeFormat('en-CA', { timeZone: p.tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    const o = {}; for (const x of f.formatToParts(ms)) o[x.type] = x.value; return { day: `${o.year}-${o.month}-${o.day}`, h: +o.hour + o.minute / 60, y: +o.year, m: +o.month, d: +o.day };
+  };
+  const n1 = x => { const i = Math.floor(x), f = x - i, h = k => { const s = Math.sin(k * 127.1) * 43758.5453; return s - Math.floor(s); }; return h(i) + (h(i + 1) - h(i)) * f * f * (3 - 2 * f); };
+  // t: the wall's own clock, in seconds. Gusts, clouds and birds are pure functions of it, so an instant can be printed again.
+  const wind = t => clamp(.12 + 1.25 * Math.pow(n1(t / 13 + 3), 2.6) + .35 * Math.pow(n1(t / 4.1), 3), 0, 1.4);
+  function birds(t, night) {
+    if (night) return []; const k = Math.floor(t / 47), f = t - k * 47, a = n1(k * 3.7 + .01), out = []; if (a > .46) return out;
+    const n = 1 + Math.floor(n1(k * 9.1) * 4), dir = n1(k * 5.3) > .5 ? 1 : -1;
+    for (let i = 0; i < n; i++) { const u = (f - 6 - i * .28) / 2.1; if (u < 0 || u > 1) continue; out.push({ x: dir * (u * 7 - 3.5), y: -.7 + 1.3 * n1(k * 2.2) + .55 * u + .18 * n1(i * 7.7 + k), s: .19, f: Math.sin(f * 21 + i * 2) * .55 }); }
+    return out;
+  }
+  const HOURS = ['الشروق', 'البكور', 'الغدوة', 'الضحى', 'الهاجرة', 'الظهيرة', 'الرواح', 'العصر', 'القصر', 'الأصيل', 'العشي', 'الغروب', 'الشفق', 'الغسق', 'العتمة', 'السدفة', 'الفحمة', 'الزلة', 'الزلفة', 'البهرة', 'السحر', 'الفجر', 'الصبح', 'الصباح'];
+
+  function at(ms, t, p, fixed) {
+    const k = Astro.sky(ms, p), sp = Astro.span(ms, p), L = parts(ms, p), day = fixed || L.day;
+    const f = (ms - sp.a) / (sp.b - sp.a), hour = (sp.up ? 0 : 12) + clamp(Math.floor(f * 12), 0, 11);
+    const dm = Date.parse(day + 'T00:00Z'), doy = Math.floor((dm - Date.UTC(+day.slice(0, 4), 0, 0)) / 864e5), dn = Math.floor(dm / 864e5);
+    const species = p.trees[dn % p.trees.length], seed = Trees.hash(p.id + day), W = wind(t);
+    const a = k.sun.alt, src = [];
+    // cloud passing
+    const cl = sm(.74 - .30 * p.cloud * n1(dn * 1.37), .98 - .22 * p.cloud, n1(t / 31 + dn)) * .72;
+    // the sun
+    const am = 1 / (Math.sin(Math.max(a, 0) * Math.PI / 180) + .15 * Math.pow(Math.max(a, 0) + 3.885, -1.253));
+    let c = [.055, .125, .29].map(x => Math.exp(-x * am * .9)); const mx = Math.max(...c); c = c.map(x => x / mx);
+    const I = Math.pow(sm(-.9, 11, a), .7), ecl = k.ecl && a > 0 ? k.ecl : null, d = clamp(k.sun.ha / Math.max(30, (sp.up ? (sp.b - sp.a) / 36e5 * 7.5 : 90)), -1, 1);
+    let day1 = sm(-7, 14, a), open = 1;
+    if (ecl) { let n = 0, m = 0; for (let y = -.95; y < 1; y += .1) for (let x = -.95; x < 1; x += .1) if (x * x + y * y < 1) { m++; if (Math.hypot(x - ecl.x, y - ecl.y) > ecl.k) n++; } open = n / m; }
+    if (I > .004 && open > 0) src.push({ kind: 'sun', col: c.map(x => x * 1.75 * (p.gain || 1) * I * (1 - cl) * Math.pow(open, .06) * (ecl ? 1.35 : 1)), d, el: a, rad: 1, lit: ecl ? (x, y) => Math.hypot(-x - ecl.x, y - ecl.y) > ecl.k : null });
+    // the sky, as one wide soft window of light: twilight belongs to it
+    const tw = sm(-11, -1, a) * (1 - .82 * sm(1, 16, a)), warm = sm(-7, -.5, a) * (1 - sm(3, 14, a));
+    if (tw > .01) src.push({ kind: 'sky', col: [.20 + .24 * warm, .25 + .04 * warm, .44 - .10 * warm].map(x => x * tw * .50 * (.4 + .6 * open)), d: d * .5, el: 30, rad: 9, lit: null });
+    // the moon, with its true phase; or a lamp in the street
+    const dark = sm(-5, -11, a), mo = k.moon, mI = dark * sm(1, 10, mo.alt) * Math.pow(mo.lit, .55);
+    const useMoon = mo.lit > .06;
+    if (useMoon && mI > .01) { const ph = 1 - 2 * mo.lit, sd = Math.sin((mo.az - k.sun.az) * Math.PI / 180) > 0 ? 1 : -1; src.push({ kind: 'moon', col: [.36, .58, 1.0].map(x => x * .52 * mI * (1 - cl * .8)), d: clamp(mo.ha / 95, -1, 1), el: mo.alt, rad: 1, lit: mo.lit > .97 ? null : (x, y) => x * sd > ph * Math.sqrt(Math.max(0, 1 - y * y)) }); }
+    const lamp = dark * (1 - (useMoon ? sm(1, 10, mo.alt) : 0));
+    if (lamp > .01) src.push({ kind: 'lamp', col: [1.0, .50, .17].map(x => x * .30 * lamp), d: .42, el: 38, rad: 1.7, lit: null });
+    const amb = [.008 + .046 * day1, .013 + .058 * day1, .030 + .074 * day1].map((x, i) => x * (.35 + .65 * open) * (1 - .25 * cl) + [.05, .016, .012][i] * warm).map(x => x * (p.id === 'haraz' ? .6 : 1));
+    const word = a > -.833 ? (d < 0 ? 'ظل' : 'فيء') : a > -9 ? (f < .5 ? 'شفق' : 'غبش') : (useMoon && mo.alt > 2 ? 'سمر' : 'سراج');
+    return {
+      species, seed, frac: Trees.foliage(species, doy), place: PLACES.indexOf(p), T: ((t % 600) + 600) % 600, wind: W, birds: birds(t, a < 0), sources: src,
+      amb, bou: [1.1, .92, .74], exp: 1.12 + 1.1 * (1 - day1), cup: sm(9.8, 10.1, L.h) * (1 - sm(14.9, 15.05, L.h)),
+      info: { hour, name: HOURS[hour], word, up: sp.up, f, span: sp, sky: k, local: L, tree: TREE[species], place: p, open, cloud: cl }
+    };
+  }
+  return { PLACES, HOURS, TREE, at, wind, parts };
+})();
