@@ -41,6 +41,16 @@ const Trees = (() => {
     fir: (() => { // a flat spray of needles
       const v = [0, -.010, 1, 0, 0, .010]; for (let i = 0; i < 26; i++) for (const k of [-1, 1]) { const x = .03 + i / 27, l = .165 * (1 - .55 * x), a = k * (1.05 - .35 * x), c = Math.cos(a), s = Math.sin(a), w = .0075; v.push(x - w, 0, x + w, 0, x + l * c, l * s); } return v;
     })(),
+    athel: (() => { // tamarisk: a spray of thin jointed twigs that hang forward
+      const v = [0, -.009, 1, 0, 0, .009]; for (let i = 0; i < 15; i++) for (const k of [-1, 1]) { const x = .05 + i / 17 + (k > 0 ? .03 : 0), l = .36 * (1 - .5 * x), a = k * (.52 - .16 * x + .10 * Math.sin(i * 2.7)), c = Math.cos(a), s = Math.sin(a), w = .0085, mx = x + l * .55 * c, my = l * .55 * s, ex = mx + l * .5, ey = my + k * l * .10; v.push(x, -w, x, w, mx, my + w, x, -w, mx, my + w, mx, my - w, mx, my - w, mx, my + w, ex, ey); } return v;
+    })(),
+    athelfar: [0, -.05, .45, -.15, .45, .15, 0, -.05, .45, .15, 0, .05, .45, -.15, 1, 0, .45, .15],
+    neem: (() => { // a feather of curved leaflets
+      const v = [0, -.008, .95, 0, 0, .008]; for (let i = 0; i < 6; i++) for (const k of [-1, 1]) { const x = .12 + i * .145 + (k > 0 ? .05 : 0), l = .36 - Math.abs(i - 2) * .025, a = k * (1.02 - i * .09); let px = x, py = 0, qx = x, qy = 0; for (let j = 1; j <= 6; j++) { const t = j / 6, b = a - k * t * .55, w = .062 * Math.pow(Math.sin(Math.PI * Math.min(.999, .06 + t * .94)), .8), X = x + l * t * Math.cos((a + b) / 2), Y = l * t * Math.sin((a + b) / 2), nx = -Math.sin(b) * w, ny = Math.cos(b) * w; v.push(px, py, qx, qy, X + nx, Y + ny, qx, qy, X + nx, Y + ny, X - nx, Y - ny); px = X + nx; py = Y + ny; qx = X - nx; qy = Y - ny; } }
+      return v;
+    })(),
+    gumm: blade(t => .43 * Math.pow(Math.sin(PI * Math.pow(t, .62)), .62), 12),
+    naranj: blade(t => t < .16 ? .012 + .06 * Math.sin(PI * t / .16) : .27 * Math.pow(Math.sin(PI * Math.pow((t - .16) / .84, .86)), .75), 16),
     firfar: [0, -.13, .5, -.10, .5, .10, 0, -.13, .5, .10, 0, .13, .5, -.10, 1, 0, .5, .10],
     talh: (() => { // a whole bipinnate leaf of tiny leaflets
       const v = [], tri = (a, b, c) => v.push(...a, ...b, ...c);
@@ -174,6 +184,48 @@ const Trees = (() => {
           });
         };
         crown(.15, 3.8); spread(0, 11, br); spread(1, 8, br); spread(2, 3, br);
+      },
+      neem() {
+        const br = (L, x) => {
+          const y = rr(.3, 2.3), B = base(x, y, 1);
+          limb(L, B, x, y, rr(-2.8, -.3), rr(1.7, 2.9), .034, 17, rr(-.4, .4), .11, (i, X, Y, D, t) => {
+            const sd = i % 2 ? 1 : -1; limb(L, B, X, Y, D + sd * rr(.5, 1), rr(.25, .6), .010, 4, -sd * rr(0, .4), .15, (j, u, v, e) => leaf('neem', L, B, u, v, e + (j % 2 ? 1 : -1) * rr(.2, .8), rr(.36, .56)));
+          });
+        };
+        crown(.17, 5.5, .8); spread(0, 9, br); spread(1, 7, br); spread(2, 2, br);
+      },
+      gumm() { // sycamore fig: broad leaves, and the figs on the bare wood
+        const br = (L, x) => {
+          const y = rr(.3, 2.3), B = base(x, y, .85);
+          limb(L, B, x, y, rr(-2.9, -.2), rr(1.7, 2.9), .050, 17, rr(-.5, .5), .12, (i, X, Y, D, t) => {
+            const sd = i % 2 ? 1 : -1; limb(L, B, X, Y, D + sd * rr(.5, 1), rr(.3, .7) * (1.15 - .6 * t), .014, 6, -sd * rr(0, .5), .18, (j, u, v, e) => leaf('gumm', L, B, u, v, e + (j % 2 ? 1 : -1) * rr(.4, 1.1), rr(.17, .27)));
+            if (r() < .16) for (let c = 0; c < 4; c++) leaf('round', L, B, X + rr(-.05, .05), Y - rr(.02, .10), rr(0, 6.28), rr(.05, .065));
+          });
+        };
+        crown(.20, 6); spread(0, 9, br); spread(1, 7, br); spread(2, 2, br);
+      },
+      naranj() { // bitter orange, with its fruit
+        const br = (L, x) => {
+          const y = rr(.2, 2.2), B = base(x, y, .85);
+          limb(L, B, x, y, rr(-2.8, -.3), rr(1.5, 2.6), .034, 16, rr(-.5, .5), .12, (i, X, Y, D, t) => {
+            const sd = i % 2 ? 1 : -1; limb(L, B, X, Y, D + sd * rr(.5, 1), rr(.3, .7) * (1.1 - .5 * t), .011, 7, -sd * rr(0, .5), .15, (j, u, v, e) => leaf('naranj', L, B, u, v, e + (j % 2 ? 1 : -1) * rr(.45, 1.1), rr(.19, .29)));
+            if (r() < .10) { const l = rr(.05, .10); seg(L, B, X, Y, X, Y - l, .009, .007); leaf('round', L, B, X, Y - l, -1.57, rr(.15, .19)); }
+          });
+        };
+        crown(.18, 6); spread(0, 9, br); spread(1, 7, br); spread(2, 2, br);
+      },
+      orange() { G.naranj(); },
+      athel() {
+        const br = (L, x) => {
+          const y = rr(.6, 2.4), B = base(x, y, 1.35);
+          limb(L, B, x, y, rr(-2.6, -.5), rr(1.6, 2.8), .030, 18, rr(-.4, .4), .11, (i, X, Y, D, t) => {
+            const sd = i % 2 ? 1 : -1;
+            limb(L, B, X, Y, D + sd * rr(.4, .9), rr(.5, 1.1) * (1.15 - .5 * t), .009, 8, (Math.cos(D) > 0 ? -1 : 1) * rr(.3, .9), .10, (j, u, v, e) => { // the twigs bow to the ground
+              const down = e + (-PI / 2 - e) * .35; leaf(L ? 'athel' : 'athelfar', L, B, u, v, down + (j % 2 ? 1 : -1) * rr(.15, .6), rr(.26, .44));
+            });
+          });
+        };
+        crown(.13, 4.2, .55); spread(0, 9, br); spread(1, 7, br); spread(2, 2, br);
       },
       palm() {
         const br = (L, x, i) => {

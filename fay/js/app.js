@@ -1,6 +1,7 @@
 {
   const $ = id => document.getElementById(id), HOUR = 36e5, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('fay.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('fay.' + k, JSON.stringify(v)); } catch { } } };
+  const SET = window.FAY, KEY = SET ? SET.key : 'fay.';   // a page made of a few chosen places keeps its own box
+  const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(KEY + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch { } } };
   const at = (id, wall) => Scene.place(id, wall), SHAM = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
   const WORDS = {
     'ظل': ['ظِلّ', 'ظلُّ أوّل النهار، من الشروق إلى الزوال.'],
@@ -22,9 +23,16 @@
 
   // ---- time: `base` is where we have travelled to, or null for the present
   // the person's own cities, each with a wall of their choice
-  let mine = store.get('cities', null)?.filter(c => at(c.id)) || []; if (!mine.length) mine = Scene.PLACES.map(p => ({ id: p.id, wall: p.wall }));
+  let mine = SET ? SET.places.map(([id, label]) => ({ id, label, wall: at(id).wall })) : store.get('cities', null)?.filter(c => at(c.id)) || []; if (!mine.length) mine = Scene.PLACES.map(p => ({ id: p.id, wall: p.wall }));
+  if (!SET && !store.get('hail')) { // the wall of Hail came later: whoever has the city gets it, and whoever has not gets the city
+    const h = mine.find(c => c.id === 'hail'); if (h) h.wall = 6; else mine.splice(1, 0, { id: 'hail', wall: 6 }); store.set('cities', mine); store.set('hail', 1);
+  }
+  if (!SET && !store.get('walls12')) { // and so did those of Hijaz, Egypt, Kuwait, Morocco and Palestine: only where the first wall was still in place
+    const was = { mecca: 0, medina: 0, jeddah: 0, taif: 0, cairo: 0, alexandria: 2, aswan: 0, 'kuwait-city': 0, rabat: 2, fes: 1, marrakesh: 0, jerusalem: 2 };
+    for (const c of mine) if (was[c.id] === c.wall) c.wall = at(c.id).wall; store.set('cities', mine); store.set('walls12', 1);
+  }
   const known = id => at(id, mine.find(c => c.id === id)?.wall);
-  let place = known(location.hash.slice(1)) || known(store.get('place')) || known(mine[0].id), travel = null, lapse = null, vel = 0;
+  let place = (SET && !mine.some(c => c.id === location.hash.slice(1)) ? null : known(location.hash.slice(1))) || known(store.get('place')) || known(mine[0].id), travel = null, lapse = null, vel = 0;
   const clock = () => still ? 1234 : Date.now() / 1000 % 864000;
   const nowMs = () => { const n = performance.now(); if (lapse) return lapse.from + (n - lapse.t0) / lapse.dur * 24 * HOUR; return travel ? travel.ms + (n - travel.t0) : Date.now(); };
   const go = ms => { lapse = null; travel = { ms, t0: performance.now() }; mark(); };
@@ -63,16 +71,29 @@
   }
   function label() {
     const L = info.local, k = [Math.floor(L.h * 60 + .001), Math.floor(Date.now() / 6e4), info.name, info.word, info.tree, place.id, L.day, !!travel, !!lapse].join(); if (document.activeElement !== $('scrub') || !scrubbing) $('scrub').value = Math.round(L.h * 60);
-    if (k === shown) return; shown = k; const ms = nowMs();
+    if (k === shown) return; shown = k; const ms = nowMs(); paintDay(ms);
     $('hour').textContent = info.name; $('time').textContent = time(L.h); $('mini').textContent = `${time(L.h)}، ${info.name}`; $('now').textContent = `عُد إلى الآن، ${timeAt(Date.now(), place)}`; $('line').textContent = [WORDS[info.word][0], info.tree, place.name, sky()].filter(Boolean).join('، ');
     $('date').textContent = `${week(ms, place)} ${hijri(ms, place)}، ${miladi(L)}${travel || lapse ? ' ' + ar(L.y) : ''}`;
     if (!entered) { $('iword').textContent = WORDS[info.word][0]; $('idef').textContent = WORDS[info.word][1]; $('iwhen').textContent = `هذا ضوء ${place.name} الآن، ${time(L.h)}`; }
+  }
+  // the slider wears the light of its day: night, dusk, the low golden sun, and white day
+  let painted = ''; const SKY = [[-12, '#2b3350'], [-6, '#4b4a72'], [-2, '#a0596a'], [0, '#e8843c'], [3, '#ffb347'], [6, '#ffd98a'], [14, '#f3e6d0']];
+  const toneOf = a => (SKY.find(([x]) => a <= x) || SKY[SKY.length - 1])[1];
+  function paintDay(ms) {
+    const k = place.id + info.local.day; if (k === painted) return; painted = k; const t0 = ms - info.local.h * HOUR, c = [];
+    for (let i = 0; i <= 96; i++) c.push(`${toneOf(Astro.sunAlt(t0 + i * HOUR / 4, place))} ${(i / .96).toFixed(1)}%`); $('scrub').style.setProperty('--sky', `linear-gradient(90deg,${c.join()})`);
+  }
+  // the sun between 6 degrees and the horizon: [morning from, to, evening from, to], or null where it never climbs so high
+  function golden(ms, p) {
+    const L = Scene.parts(ms, p), t0 = ms - L.h * HOUR, out = [], lim = [-.833, 6]; let was = Astro.sunAlt(t0, p);
+    for (let i = 1; i <= 288; i++) { const t = t0 + i * 3e5, a = Astro.sunAlt(t, p); for (const x of a > was ? lim : [...lim].reverse()) if ((was - x) * (a - x) < 0) out.push(t - 3e5 * (a - x) / (a - was)); was = a; }
+    return out.length === 4 ? out : null;
   }
   const mark = () => { const away = !!(travel || lapse); $('now').hidden = !away; $('shot').classList.toggle('away', away); shown = ''; };
 
   // ---- sound
   let ctx = null, oud, air, loud = store.get('sound', true), next = 0, started = 0;
-  const MODE = i => MAQAM[i < 4 ? 'rast' : i < 6 ? 'nahawand' : i < 9 ? 'bayati' : i < 12 ? 'hijaz' : i < 15 ? 'kurd' : i < 20 ? 'nahawand' : 'saba'];
+  const MODE = i => MAQAM[Scene.WALLS[place.wall].maqam?.[Math.floor(i / 6)] || (i < 4 ? 'rast' : i < 6 ? 'nahawand' : i < 9 ? 'bayati' : i < 12 ? 'hijaz' : i < 15 ? 'kurd' : i < 20 ? 'nahawand' : 'saba')];
   function wake() {
     if (!loud) return; if (ctx) { ctx.resume(); return; }
     const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
@@ -94,7 +115,7 @@
   let entered = false, sitting = 0, hideT = 0, hintT = 0;
   const show = () => { if (!entered || sitting) return; $('hud').classList.remove('off'); clearTimeout(hideT); hideT = setTimeout(() => { if ($('hud').contains(document.activeElement) && document.activeElement.matches(':focus-visible')) return show(); $('hud').classList.add('off'); }, 9000); };
   const hint = (t, ms = 4200) => { $('hint').textContent = t; $('hint').classList.remove('off'); clearTimeout(hintT); hintT = setTimeout(() => $('hint').classList.add('off'), ms); };
-  function enter() { entered = true; $('mini').classList.remove('off'); $('intro').classList.add('off'); wake(); setTimeout(() => { show(); if (!store.get('told')) { hint('هذا ضوء اللحظة. اسحب الجدار يمينًا أو يسارًا لترى وقتًا آخر', 7000); store.set('told', 1); } }, 1800); }
+  function enter() { entered = true; $('mini').classList.remove('off'); $('intro').classList.add('off'); wake(); setTimeout(() => { show(); if (!store.get('told')) { hint('هذا ضوء اللحظة. اسحب الجدار يمينًا أو يسارًا لترى وقتًا آخر', 7000); store.set('told', 1); } if (SET) setTimeout(() => hint(Scene.WALLS[place.wall].about, 8000), store.get('seen') ? 600 : 7800); store.set('seen', 1); }, 1800); }
 
   // ---- the hand moves the sun
   let drag = null, scrubbing = false;
@@ -118,16 +139,17 @@
   const move = (p, then) => cut(() => { place = p; store.set('place', p.id); places(); mark(); then?.(); });
   const places = () => {
     const list = mine.map(c => known(c.id)); if (!list.some(p => p.id === place.id)) list.unshift(place); // a city that a widget or a link brought here
-    $('places').replaceChildren(...list.map(p => { const b = el('button', p.name); b.id = 'p-' + p.id; b.setAttribute('aria-pressed', p.id === place.id); b.onclick = () => { if (p.id !== place.id) move(p); show(); }; return b; }));
+    $('places').replaceChildren(...list.map(p => { const b = el('button', mine.find(c => c.id === p.id)?.label || p.name); b.id = 'p-' + p.id; b.setAttribute('aria-pressed', p.id === place.id); b.onclick = () => { if (p.id !== place.id) { move(p); if (SET) hint(Scene.WALLS[p.wall].about, 8000); } show(); }; return b; }));
     $('p-' + place.id)?.scrollIntoView({ block: 'nearest', inline: 'center' });
   };
 
   // ---- cities
   const plain = x => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u064b-\u065f\u0670'’]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/^ال/, '').trim();
+  const hourNow = p => { const n = Date.now(), s = Astro.span(n, p); return Scene.HOURS[(s.up ? 0 : 12) + Math.min(11, Math.max(0, Math.floor((n - s.a) / (s.b - s.a) * 12)))]; };
   const saveMine = () => { store.set('cities', mine); places(); towns(); };
   function towns() {
     $('mine').replaceChildren(...mine.map((c, i) => {
-      const p = known(c.id), d = el('div', null, 'city'), b = el('button', p.name), s = el('select'), x = el('button', 'أزِل'); b.append(el('small', `${timeAt(Date.now(), p)}، ${week(Date.now(), p)}`)); b.onclick = () => { close('cities'); if (p.id !== place.id) move(p); show(); };
+      const p = known(c.id), d = el('div', null, 'city'), b = el('button', p.name), s = el('select'), x = el('button', 'أزِل'); b.append(el('small', `${hourNow(p)}، ${timeAt(Date.now(), p)}، ${week(Date.now(), p)}`)); b.onclick = () => { close('cities'); if (p.id !== place.id) move(p); show(); };
       s.id = 'wall-' + c.id; s.setAttribute('aria-label', `جدار ${p.name}`); Scene.WALLS.forEach((w, k) => { const o = el('option', 'جدار ' + w.name); o.value = k; o.selected = k === p.wall; s.append(o); });
       s.onchange = () => { mine[i] = { id: c.id, wall: +s.value }; if (place.id === c.id) { const q = known(c.id); cut(() => { place = q; places(); mark(); }); } saveMine(); };
       x.hidden = mine.length < 2; x.setAttribute('aria-label', `أزِل ${p.name}`); x.onclick = () => { mine.splice(i, 1); if (place.id === c.id) move(known(mine[0].id)); saveMine(); }; d.append(b, s, x); return d;
@@ -169,6 +191,7 @@
   $('names').onclick = () => {
     const d = $('defs'); d.replaceChildren(); for (const k in WORDS) { const on = k === info.word ? 'on' : ''; d.append(el('dt', WORDS[k][0], on), el('dd', WORDS[k][1], on)); }
     const c = $('clock'); c.replaceChildren(); Scene.HOURS.forEach((h, i) => { const b = el('button', h, i === info.hour ? 'on' : ''); b.append(el('small', timeAt(hourAt(i, 0), place))); b.onclick = () => { close('words'); const t = hourAt(i); cut(() => go(t)); show(); }; c.append(b); });
+    $('about').textContent = Scene.WALLS[place.wall].about; $('aboutof').textContent = `جدار ${Scene.WALLS[place.wall].name}`;
     $('wxnote').textContent = wx[place.id]?.got ? 'والغيم والريح والمطر من طقس المدينة الآن، من Open-Meteo.' : 'والريح والغيم من صنع الصفحة، فلم يصلها طقس المدينة.'; dates(); open('words');
   };
   function hourAt(i, part = .5) { // a point inside the named hour, nearest to where we are
@@ -179,13 +202,22 @@
   const dayAt = (ms, p, h) => { const L = Scene.parts(ms, p); return ms + (h - L.h) * HOUR; };
   function dates() {
     const box = $('dates'); box.replaceChildren(); const add = (t, s, p, ms) => { const b = el('button'); b.append(el('b', t), el('span', s)); b.onclick = () => { close('words'); cut(() => { place = p; places(); go(ms); }); show(); }; box.append(b); }, R0 = known('riyadh'), H0 = known('haraz'), T0 = known('tokyo');
+    const n = Date.now(); let g = golden(n, place), day = 'اليوم'; if (g && n > g[3]) { g = golden(n + 24 * HOUR, place); day = 'غدًا'; }
+    if (g) { const i = n < g[1] || day === 'غدًا' ? 0 : 2; add(`${day}، الضوء الذهبي من ${timeAt(g[i], place)} إلى ${timeAt(g[i + 1], place)}`, `شمسٌ منخفضة، ظلالها طويلة وضوؤها ليّن: أحسن وقتٍ للتصوير في ${place.name}. وعلى شريط اليوم أسفل الجدار تراه بلونه.`, place, (g[i] * 2 + g[i + 1]) / 3); }
     let m = fullMoon(), at = dayAt(m, place, 22); if (Math.abs(at + 24 * HOUR - m) < Math.abs(at - m)) at += 24 * HOUR; if (Math.abs(at - 24 * HOUR - m) < Math.abs(at - m)) at -= 24 * HOUR;
     const L = Scene.parts(at, place), today = Scene.parts(Date.now(), place).day === L.day;
     add(today ? 'الليلة، ليلة البدر' : `ليلة ${week(at, place)} ${miladi(L)}، ليلة البدر`, 'السمر في أتمّه: ظلُّ قمرٍ كامل على الجدار.', place, at);
     if (Date.now() < Date.UTC(2027, 7, 3)) {
-      add('الاثنين ٢ آب (أغسطس) ٢٠٢٧، كسوفٌ في الرياض', 'عند ١:٣٣ ظهرًا يُحجب نحو ثلاثة أرباع الشمس، فتنقلب كلُّ بقعةِ ضوءٍ هلالًا. وستراه يومها تحت أيّ شجرة. انظر إلى الأرض لا إلى الشمس.', R0, Date.UTC(2027, 7, 2, 10, 33));
-      add('اليوم نفسه من حراز', 'يكاد القرص يختفي كلّه، وتمرّ أهلّة الضوء من زجاج القمريّات.', H0, Date.UTC(2027, 7, 2, 10, 38));
+      const H1 = known('hail'), J0 = known('jeddah');
+      if (SET) {
+        add('الاثنين ٢ آب (أغسطس) ٢٠٢٧، كسوفٌ في حائل', 'نحو ١:٢٠ ظهرًا يُحجب قرابة أربعة أخماس الشمس، فتنقلب كلُّ بقعةِ ضوءٍ هلالًا. وستراه يومها تحت أيّ شجرة. انظر إلى الأرض لا إلى الشمس.', H1, Date.UTC(2027, 7, 2, 10, 20));
+        add('اليوم نفسه من جدة', 'كسوفٌ كلّيّ: يختفي القرص كلّه نحو ١:٢٥ ظهرًا، وهذه أهلّة الضوء قبله بدقائق.', J0, Date.UTC(2027, 7, 2, 10, 17));
+      } else {
+        add('الاثنين ٢ آب (أغسطس) ٢٠٢٧، كسوفٌ في الرياض', 'عند ١:٣٣ ظهرًا يُحجب نحو ثلاثة أرباع الشمس، فتنقلب كلُّ بقعةِ ضوءٍ هلالًا. وستراه يومها تحت أيّ شجرة. انظر إلى الأرض لا إلى الشمس.', R0, Date.UTC(2027, 7, 2, 10, 33));
+        add('اليوم نفسه من حراز', 'يكاد القرص يختفي كلّه، وتمرّ أهلّة الضوء من زجاج القمريّات.', H0, Date.UTC(2027, 7, 2, 10, 38));
+      }
     }
+    if (SET) return;
     const y = Scene.parts(Date.now(), T0); const spring = Date.UTC(y.m > 5 ? y.y + 1 : y.y, 4, 2, 0, 30);
     add(`أيار (مايو) ${ar(new Date(spring).getUTCFullYear())}، قَيقَب طوكيو`, 'يورق في نيسان ويعرى في كانون. زُره في الفصلين.', T0, spring);
   }
@@ -262,8 +294,8 @@
     } catch (e) { console.warn(e); }
   })();
 
-  if (!inClaude && location.protocol === 'https:' && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
-  addEventListener('hashchange', () => { const p = known(location.hash.slice(1)); if (p && p.id !== place.id) move(p); });
+  if (!inClaude && location.protocol === 'https:' && 'serviceWorker' in navigator) navigator.serviceWorker.register(SET ? '../sw.js' : 'sw.js').catch(() => { });
+  addEventListener('hashchange', () => { const p = known(location.hash.slice(1)); if (p && (!SET || mine.some(c => c.id === p.id)) && p.id !== place.id) move(p); });
   setSound(); places(); mark(); requestAnimationFrame(frame);
   window.fay = { go, present, get info() { return info; }, get photos() { return photos; } };
 }

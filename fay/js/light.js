@@ -50,7 +50,7 @@ const Light = canvas => {
 
   const FL = `#version 300 es
   precision highp float; precision highp int; out vec4 o;
-  uniform sampler2D uOcc; uniform vec3 uS[48]; uniform int uN,uPlace; uniform vec2 uRes,uView,uC; uniform vec3 uM;
+  uniform sampler2D uOcc; uniform vec3 uS[48]; uniform int uN; PLACE uniform vec2 uRes,uView,uC; uniform vec3 uM;
   uniform vec4 uRad; uniform vec2 uIds; uniform vec3 uOx,uLod,uCol; uniform float uOy,uT,uCup,uSoft,uRain,uSun;${noise}
   #define E uSoft
   float bx(vec2 p,vec2 h){vec2 d=abs(p)-h;return max(d.x,d.y);}
@@ -89,6 +89,48 @@ const Light = canvas => {
       a*=1.-op(abs(t.x)-.012); a*=1.-op(abs(q.y+.30)-.012);
       a+=op(length(q-vec2(0,1.0))-.17)*(1.-op(abs(q.x)-.01))*(1.-op(abs(q.y-1.0)-.01));
       c=vec3(a);
+    }else if(uPlace==6){                                  // Hail: a tall opening under a rosette pierced in gypsum
+      float a=op(bx(q-vec2(0,-.48),vec2(.50,.60)));
+      a*=1.-op(abs(q.x)-.030); a*=1.-op(abs(q.y+.30)-.016);
+      vec2 p=q-vec2(0,.62); float r=length(p),th=atan(p.y,p.x);
+      float f=abs(fract(th/6.28318*8.)-.5); a+=op(max(abs(r-.235)-.115+.62*f*f,(f-.40)*r*.74));      // eight petals
+      a+=op(r-.062); f=abs(fract(th/6.28318*16.+.5)-.5); a+=op(max(abs(r-.445)-.040,(f-.30)*r*.39));       // and a ring of beads around them
+      vec2 t=vec2(abs(q.x)-.44,q.y-.24); a+=op(tri(t,.13));
+      c=vec3(clamp(a,0.,1.));
+    }else if(uPlace==7){                                  // Hijaz: the roshan, a bay of carved wood: lattice above, a sash left open, fretwork below
+      float a=op(bx(q-vec2(0,-.02),vec2(.72,1.02))); vec2 t=q; t.x=abs(q.x);
+      a*=1.-op(abs(t.x-.245)-.024); a*=1.-op(abs(q.y-.44)-.030); a*=1.-op(abs(q.y+.44)-.030);
+      if(q.y>.44){ vec2 u=vec2(q.x+q.y,q.x-q.y)/.118; vec2 f=abs(fract(u)-.5); a*=op((.13-min(.5-f.x,.5-f.y))*.118); a*=1.-op(q.y>.86+.075*abs(cos(q.x*12.8))?-.02:.02);  // diamonds, under a scalloped fringe
+      }else if(q.y<-.44){ vec2 u=vec2(q.x,q.y)/.122+vec2(.5,.1); vec2 f=fract(u)-.5; float r=length(f); a*=op(min(abs(r-.30)-.105,max(r-.10,-1.))*.122);  // rings in rows
+      }else if(t.x>.245){ a*=op((abs(fract(q.y/.082)-.5)-.29)*.082); }   // louvres at both sides
+      c=vec3(a);
+    }else if(uPlace==8){                                  // Cairo: mashrabiya, turned beads on thin rods, with a small open niche
+      float a=op(bx(q-vec2(0,-.02),vec2(.70,1.0))); float n=max(bx(q-vec2(0,-.52),vec2(.215,.30)),-1.); n=min(n,length(vec2(q.x,max(q.y+.22,0.)))-.215);
+      vec2 u=q/.118+.5; vec2 f=(fract(u)-.5)*.118; float s=min(length(f)-.036,min(abs(f.x),abs(f.y))-.0115); vec2 d=(fract(u+.5)-.5)*.118; if(q.y>.30)s=min(s,abs(abs(d.x)+abs(d.y)-.034)-.007);   // beads; a finer weave above
+      float g=1.-op(s); g*=1.-op(abs(q.y-.30)-.022); a*=q.y<.09&&abs(q.x)<.26?mix(g*(1.-op(abs(n)-.018)),1.,op(n+.018)):g;
+      c=vec3(a);
+    }else if(uPlace==9){                                  // Kuwait: iron bars in a teak frame, and a fanlight
+      float a=op(bx(q-vec2(0,-.42),vec2(.54,.62))); a*=1.-op(abs(fract(q.x/.135)-.5)*.135-.0115); a*=1.-op(abs(q.y+.42)-.016); a*=1.-op(abs(q.x)-.024);
+      vec2 p=q-vec2(0,.30); float r=length(p),th=atan(p.y,p.x);
+      if(p.y>-.03){ float f=abs(fract(th/3.14159*7.)-.5); float d=max(r-.54,-p.y); d=max(d,(f-.5)*r*.449+.014); d=max(d,.017-abs(r-.27)); d=max(d,.085-r); a+=op(d); }
+      c=vec3(clamp(a,0.,1.));
+    }else if(uPlace==10){                                 // Morocco: a horseshoe arch, stars of eight points in coloured glass, ironwork below
+      float a=op(bx(q-vec2(0,-.50),vec2(.47,.58))); a*=1.-op(abs(q.x)-.020); a*=1.-op(abs(q.y+.50)-.014);
+      vec2 t=vec2(abs(q.x)-.235,abs(q.y+.50)-.27); a*=1.-op(abs(length(t)-.125)-.0095); a*=1.-op(abs(length(t)-.050)-.0085); a*=1.-op(max(abs(t.x)-.0075,.125-length(t)));
+      c=vec3(a); vec2 p=q-vec2(0,.52);
+      if(q.y>.105&&length(p)<.60){ float base=op(length(p)-.565)*op(.135-q.y);
+        const vec3 R=vec3(1.,.09,.05),B=vec3(.06,.20,1.),G=vec3(.05,.70,.26),A=vec3(1.,.62,.10);
+        vec2 u=p/.283+.5,k=floor(u); vec2 f=abs(fract(u)-.5)*.283; float st=min(max(f.x,f.y),(f.x+f.y)*.7071)-.083; float m=mod(k.x+2.*k.y+20.,4.);
+        c+=(m<.5?A:m<1.5?B:m<2.5?R:G)*op(st)*base; c+=vec3(.95,.90,.78)*op(max(.017-st,-.1))*op(.013-abs(f.x-f.y)*.7071)*base*.85; }
+    }else if(uPlace==11){                                 // Palestine: three pointed arches, and a curtain with cross-stitch on its hem
+      float k=clamp(floor(q.x/.485+.5),-1.,1.); vec2 t=q; t.x-=.485*k; float up=k==0.?.16:0.,y=t.y-.36-up;
+      float d=y<0.?bx(t-vec2(0,-.36+up*.5),vec2(.198,.72+up*.5)):max(length(vec2(abs(t.x)+.15,y))-.348,-1.); float a=op(d);
+      a*=1.-op(abs(t.x)-.011); a*=1.-op(abs(t.y-.36-up)-.013); if(t.y>-.40)a*=1.-op(abs(t.y+.02)-.010); c=vec3(a);
+      if(t.y<-.42&&t.y>-1.12){ float fold=.66+.10*sin(t.x*44.+sin(t.y*5.+uT*.105)*.8); vec3 cl=vec3(1.,.95,.86)*fold;
+        vec2 g=vec2(t.x,t.y+.78)/.0440,i=floor(g+.5); float x=abs(i.x),v=abs(i.y),on=0.;
+        if(v<4.5)on=(x+v==4.||(x==v&&x==3.)||x+v<1.5)?1.:0.;                                                 // the star of eight points
+        else if(v<6.5)on=(mod(x+v,2.)<.5)?1.:0.;                                                             // between two borders
+        vec2 f=abs(g-i); cl=mix(cl,vec3(.50,.015,.025)*fold,on*op((max(f.x,f.y)-.46)*.044)); c*=cl; }
     }else if(uPlace==4){                                  // New York: a tall double-hung sash
       float a=op(bx(q-vec2(0,-.02),vec2(.53,1.02)));
       a*=1.-op(abs(q.x)-.013); a*=1.-op(abs(q.y-.02)-.036); c=vec3(a);
@@ -102,8 +144,8 @@ const Light = canvas => {
       a*=1.-op(abs(abs(q.y+.05)-.52)-.022); c=vec3(a);
     }
     if(uCup>.0&&id==0.){                                  // a cup on the sill, before three o'clock
-      float sill=uPlace==0?-1.06:uPlace==4?-1.04:uPlace==5?-.96:uPlace==1?-1.08:uPlace==2?-1.14:-1.03;
-      vec2 p=q-vec2(uPlace==2?.36:.30,sill); float w=.088+.05*p.y+.06*p.y*p.y*3.;
+      float sill=uPlace==0?-1.06:uPlace==4?-1.04:uPlace==5?-.96:uPlace==6?-1.08:uPlace==7?-1.04:uPlace==8?-1.02:uPlace==9?-1.04:uPlace==10?-1.08:uPlace==11?-1.08:uPlace==1?-1.08:uPlace==2?-1.14:-1.03;
+      vec2 p=q-vec2(uPlace==2?.36:uPlace==11?.02:uPlace==8?.0:.30,sill); float w=.088+.05*p.y+.06*p.y*p.y*3.;
       float d=max(abs(p.x)-w,abs(p.y-.105)-.095);
       d=min(d,abs(length((p-vec2(.128,.115))*vec2(1.,.86))-.045)-.011);
       d=min(d,max(abs(p.x)-.17+p.y*.6,abs(p.y-.008)-.012));
@@ -121,6 +163,16 @@ const Light = canvas => {
         if(dy>0.&&dy<.75)c*=1.-.5*smoothstep(.012,.003,abs(abs(x)-.015))*(1.-dy/.75);}
     }
     return c;
+  }
+  float ridge(vec2 p,float e){                            // Aja, the granite range by the town: it climbs over the light as the sun goes down
+    float k=1.-abs(2.*vn(vec2(p.x*1.25+4.6,1.))-1.); float y=-1.02+.50*(1.-e)*(1.-e)+.52*k*k+.17*(1.-abs(2.*vn(vec2(p.x*3.4,2.))-1.))+.055*vn(vec2(p.x*11.,3.))+.018*vn(vec2(p.x*31.,4.));
+    return smoothstep(-E*1.4,E*1.4,p.y-y);
+  }
+  float dhow(vec2 p){                                     // the harbour outside: the mast of a boum, its long yard, and the ropes, rocking on the water
+    p.x=mod(p.x+1.78,3.56)-1.78; float a=.020*sin(6.28318*uT/600.*92.)+.010*sin(6.28318*uT/600.*151.),c=cos(a),s=sin(a); p=vec2(c*p.x-s*(p.y+1.4),s*p.x+c*(p.y+1.4)-1.4);
+    float o=1.-op(p.y<1.12?abs(p.x-.10+.05*p.y)-.040+.012*p.y:1.); float d=(p.y-.42)*.80-(p.x-.05)*.60,e=(p.x-.05)*.80+(p.y-.42)*.60; o*=1.-op(max(abs(d)-.030+.012*abs(e),abs(e)-1.35));
+    for(int i=0;i<4;i++){ vec2 b=vec2(i==0?-1.15:i==1?-.55:i==2?.62:1.25,-1.2),t=vec2(.045,1.08); vec2 v=t-b; float k=abs((p.x-b.x)*v.y-(p.y-b.y)*v.x)/length(v); o*=1.-.9*op(p.y<1.08?k-.0085:1.); }
+    return o;
   }
   float esc(vec2 p){                                      // the fire escape outside: a landing, its rail, and the stair
     p.x=mod(p.x+1.78,3.56)-1.78; float s=1.-op(abs(p.y+.60)-.030);
@@ -142,18 +194,21 @@ const Light = canvas => {
       vec3 w=win(q+e*uRad.w);
       if(w.x+w.y+w.z<.004)continue;
       if(uPlace==4)w*=esc(q+e*uRad.w*1.35+vec2(.35+uSun*.30,.02));
+      if(uPlace==9)w*=dhow(q+e*uRad.w*1.3+vec2(.30+uSun*.35,0));
+      if(uPlace==6)w*=ridge(q+e*uRad.w*1.35+vec2(uSun*.55,0),uOy/.16+.5);
       vec2 b=q*vec2(.125,.25)+.5; vec2 k=e*vec2(.125,.25);
       float t=textureLod(uOcc,b+k*uRad.x+vec2(uOx.x,uOy),uLod.x).r;
       t*=textureLod(uOcc,b+k*uRad.y+vec2(uOx.y,uOy*.7),uLod.y).g;
       t*=textureLod(uOcc,b+k*uRad.z+vec2(uOx.z,uOy*.4),uLod.z).b;
       s+=w*t*uS[i].z;
     }
+    float gl=vn(q*vec2(5.2,2.6)+3.)*.6+vn(q*vec2(17.,6.5)+9.)*.4; s*=.80+.40*gl;   // old glass is never quite flat
     o=vec4(s*uCol,1);
   }`;
 
   // The wall itself, painted once per place and size: albedo in rgb, height in a.
   const FW = `#version 300 es
-  precision highp float; out vec4 o; uniform vec2 uRes,uView; uniform int uPlace;${noise}
+  precision highp float; out vec4 o; uniform vec2 uRes,uView; PLACE ${noise}
   float vor(vec2 p){vec2 i=floor(p),f=fract(p);float a=9.,b=9.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y);float d=length(g+h2(i+g)-f);if(d<a){b=a;a=d;}else b=min(b,d);}return b-a;}
   float flecks(vec2 p,float s){vec2 g=p*s,i=floor(g);float m=0.;vec2 r=h2(i);if(r.x<.20){float a=r.y*6.283;vec2 f=fract(g)-.5;f=mat2(cos(a),-sin(a),sin(a),cos(a))*f;m=smoothstep(.42,.30,abs(f.x))*smoothstep(.055,.02,abs(f.y+.12*f.x*f.x));}return m;}
   void main(){
@@ -172,6 +227,31 @@ const Light = canvas => {
       vec2 e=min(f,1.-f)*vec2(len,ch); float j=min(e.x,e.y)+.006*(mi-.5); float m=smoothstep(.006,.022,j);
       float id=h1(i+2.),pk=fbm(p*vec2(15.,21.)+id*30.); h=.34*m+.26*pk+.10*hi+.10*id;
       c=mix(vec3(.70,.60,.46),vec3(.86,.78,.64),id*.55+lo*.45); c*=.86+.22*pk; c=mix(vec3(.55,.47,.36),c,m);
+    }else if(uPlace==6){                                    // red granite of Aja, rough stones in a clay mortar
+      vec2 g=p*vec2(1.02,1.62)+.16*vec2(mi,lo)+vec2(0,.12*sin(p.x*2.1)); vec2 i=floor(g),f=fract(g); float a=9.,b=9.; vec2 k=i;
+      for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 n=vec2(x,y);vec2 d=n+.5+(h2(i+n)-.5)*.62-f;float l=max(abs(d.x),abs(d.y))*.55+length(d)*.45;if(l<a){b=a;a=l;k=i+n;}else b=min(b,l);}
+      float j=b-a+.05*(hi-.5),m=smoothstep(.012,.050,j),id=h1(k+2.),id2=h1(k+9.),cr=vn(p*62.),bk=vn(p*88.+7.);
+      h=.15*m*smoothstep(0.,.30,j+.12)+.24*hi+.12*mi+.10*id2+.05*cr;
+      c=mix(vec3(.70,.38,.28),vec3(.88,.56,.43),id*.55+lo*.55); c*=.84+.26*hi; c=mix(c,vec3(.82,.63,.54),.34*smoothstep(.66,.90,cr)); c=mix(c,vec3(.20,.12,.11),.42*smoothstep(.72,.90,bk));
+      c=mix(vec3(.66,.47,.34)*(.80+.3*hi),c,m);
+    }else if(uPlace==7){                                    // Jeddah: lime over coral stone, tied with beams of old wood
+      float w=fbm(p*vec2(2.2,1.5)+mi),po=smoothstep(.50,.74,fbm(p*2.3+5.)); {vec2 g=p*21.,i=floor(g);vec2 r=h2(i);po*=smoothstep(.0,.05,.10+.22*r.y-length((fract(g)-.5-(r-.5)*.4)*vec2(1.,1.3+r.x)))*step(.45,h1(i+4.));} h=.34*mi+.26*hi+.10*w+.04*gr-.16*po;
+      c=mix(vec3(.76,.67,.53),vec3(.93,.86,.72),lo*.6+w*.5-.05); c*=.86+.20*hi; c=mix(c,vec3(.60,.50,.38),.45*smoothstep(.55,.80,fbm(vec2(p.x*5.,p.y*.7)+2.))); c*=1.-.25*po;
+      float y=mod(p.y-20.-.115,2.05)-1.025,e=abs(y)-.062+.010*(mi-.5),b=smoothstep(.006,-.006,e),gn=fbm(vec2(p.x*2.,p.y*46.)),kn=fbm(vec2(p.x*9.,p.y*90.));
+      h=mix(h-.18*smoothstep(.03,.0,e),.62+.20*gn+.12*kn,b); c=mix(c*(1.-.4*smoothstep(.035,.0,e)),mix(vec3(.25,.15,.09),vec3(.44,.29,.18),gn)*(.7+.5*kn),b);
+    }else if(uPlace==8||uPlace==11){                        // Cairo: courses of cream and red stone in turn. Palestine: Jerusalem stone, its face left rough
+      float jr=uPlace==11?1.:0.,ch=mix(.40,.50,jr),row=floor(p.y/ch),len=mix(1.02,.84,jr)*(.85+.3*h1(vec2(row,8.))); vec2 g=vec2(p.x/len+.5*mod(row,2.)+.31*h1(vec2(row,3.)),p.y/ch),i=floor(g),f=fract(g);
+      vec2 e=min(f,1.-f)*vec2(len,ch); float j=min(e.x,e.y)+.010*(mi-.5)+.004*(hi-.5),m=smoothstep(.003,.014,j),id=h1(i+2.),id2=h1(i+9.),pk=fbm(p*vec2(13.,15.)+id*30.),bo=smoothstep(.022,.15,j+.07*(pk-.5)+.03*(id2-.5));
+      h=mix(.16*m+.26*hi+.18*mi+.06*id2,.13*m+bo*(.05+.34*pk)+.16*hi+.10*mi+.08*id2,jr);
+      vec3 cr=mix(vec3(.76,.65,.47),vec3(.88,.79,.62),id*.6+lo*.4),rd=mix(vec3(.53,.29,.19),vec3(.66,.40,.28),id*.6+lo*.4),js=mix(vec3(.78,.62,.47),vec3(.93,.81,.67),id*.65+lo*.35);
+      c=mix(mod(row,2.)<.5?cr:rd,js,jr); c*=.82+.22*hi+.12*pk; c=mix(c,c*vec3(.72,.66,.58),smoothstep(.58,.82,fbm(p*vec2(1.7,.8)+11.))*.8); c=mix(vec3(.60,.51,.40)*(.8+.3*hi),c,m);
+    }else if(uPlace==9){                                    // Kuwait: mud and gypsum worn off the sea rock
+      float w=fbm(p*1.6+mi*.6+4.),ex=smoothstep(.640,.672,w+.05*(hi-.5)); float v=vor(p*vec2(3.1,4.2)+mi*.5),rk=smoothstep(.03,.16,v);
+      float pl=.52+.16*mi+.18*hi+.04*gr,ro=.24+.17*rk+.22*fbm(p*9.)+.08*hi; h=mix(pl,ro,ex);
+      vec3 cp=mix(vec3(.70,.58,.42),vec3(.86,.75,.58),lo*.6+.4*fbm(p*2.6)),ck=mix(vec3(.50,.43,.34),vec3(.72,.65,.54),h1(floor(p*3.))*.4+mi*.6); cp*=.86+.22*hi; ck*=.70+.36*rk; c=mix(cp,ck,ex); c*=1.-.30*smoothstep(.02,.0,abs(w-.645));
+    }else if(uPlace==10){                                   // Marrakesh: tadelakt, lime rubbed with a stone until it shines
+      float tw=fbm(vec2(p.x*1.1+lo*2.,p.y*2.3+mi)),tr=fbm(vec2(p.x*3.+p.y*1.2,p.y*9.+lo*4.)); h=.30*tw+.20*tr+.10*hi+.03*gr;
+      c=mix(vec3(.66,.33,.21),vec3(.86,.52,.36),tw*.8+lo*.35-.1); c*=.88+.16*tr+.06*hi; float cr=smoothstep(.012,.0,vor(p*2.6+mi))*smoothstep(.52,.70,fbm(p*1.1+8.)); c*=1.-.28*cr; h-=.10*cr;
     }else if(uPlace==4){                                    // old brick
       float ch=.150,row=floor(p.y/ch),len=.46; vec2 g=vec2(p.x/len+.5*mod(row,2.)+.02*h1(vec2(row,3.)),p.y/ch),i=floor(g),f=fract(g);
       vec2 e=min(f,1.-f)*vec2(len,ch); float j=min(e.x,e.y)+.010*(mi-.5)+.004*(hi-.5),m=smoothstep(.007,.017,j),id=h1(i+2.),id2=h1(i+9.);
@@ -192,11 +272,15 @@ const Light = canvas => {
   void main(){
     vec2 u=gl_FragCoord.xy/uRes; vec4 w=texture(uWall,u); vec3 a=w.rgb*w.rgb;
     float hx=texture(uWall,u+vec2(uPx.x,0)).a-texture(uWall,u-vec2(uPx.x,0)).a, hy=texture(uWall,u+vec2(0,uPx.y)).a-texture(uWall,u-vec2(0,uPx.y)).a;
-    float bump=clamp(1.-dot(vec2(hx,hy),uDir)*uBump,.45,1.6);
-    vec3 L=texture(uL,u).rgb, b1=textureLod(uL,u,4.5).rgb, b2=textureLod(uL,u,7.).rgb;
-    float vg=1.-.42*pow(length((u-.5)*vec2(1.05,1.)*1.25),2.2);
-    vec3 c=a*(uAmb*(.8+.4*w.a)*vg + L*bump + (b1*.05+b2*.16)*uBou);
-    c+=b1*.010+b2*.006;
+    vec2 q=uPx*3.5; float gx=textureLod(uWall,u+vec2(q.x,0),1.6).a-textureLod(uWall,u-vec2(q.x,0),1.6).a, gy=textureLod(uWall,u+vec2(0,q.y),1.6).a-textureLod(uWall,u-vec2(0,q.y),1.6).a;
+    vec2 gr=vec2(hx,hy)+.8*vec2(gx,gy); float bump=clamp(1.-dot(gr,uDir)*uBump*.72,.32,1.75);
+    // the light rakes the wall: every grain and edge throws a short shadow of its own
+    float sh=0.,j=h(gl_FragCoord.xy+3.); vec2 st=normalize(uDir+1e-4)*uPx*1.15; for(int i=1;i<9;i++){float k=float(i)+j-.5; sh=max(sh,textureLod(uWall,u+st*k,.6).a-w.a-.013*k-.020);} float thrown=1.-.72*smoothstep(0.,.075,sh);
+    float ao=clamp(1.+(w.a-textureLod(uWall,u,3.5).a)*1.25+(w.a-textureLod(uWall,u,5.5).a)*.75,.42,1.22);
+    vec3 L=texture(uL,u).rgb, b1=vec3(0), b2=vec3(0); vec2 tl=1./vec2(textureSize(uL,0)); for(int i=0;i<8;i++){float t=float(i)*.785+j*.785; vec2 o=vec2(cos(t),sin(t))*(i%2==0?1.:.55)*tl; b1+=textureLod(uL,u+o*18.,4.2).rgb*.125; b2+=textureLod(uL,u+o*85.,6.2).rgb*.125;}
+    float vg=1.-.42*pow(length((u-.5)*vec2(1.05,1.)*1.25),2.2), top=clamp(1.-dot(gr,vec2(.25,.95))*uBump*.38,.6,1.4);
+    vec3 c=a*(uAmb*top*ao*vg*1.05 + L*bump*thrown*mix(1.,ao,.35) + (b1*.07+b2*.24)*uBou*ao);
+    c+=b1*.012+b2*.009;
     c*=uExp*uFade;
     if(uBW>.5){float g=dot(c,vec3(.34,.50,.16))*1.35;g*=pow(g/.42+1e-4,.34);g=1.-exp(-g*2.5);g=pow(g,.4545);g=smoothstep(.02,1.02,g)*.55+g*.45;g+=(h(gl_FragCoord.xy+uSeed)+h(gl_FragCoord.yx+uSeed*17.+91.)-1.)*.085*(1.1-g);c=vec3(g*.985+.012,g*.97+.012,g*.94+.012);}
     else{float l=dot(c,vec3(.3,.5,.2))+1e-4;c*=pow(l/.42,.34);c=1.-exp(-c*1.55);c=pow(c,vec3(.4545));c=mix(c,smoothstep(0.,1.,c),.30);c+=(h(gl_FragCoord.xy+uSeed)-.5)*.022;}
@@ -215,7 +299,9 @@ const Light = canvas => {
     for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i).name; u[a.replace('[0]', '')] = gl.getUniformLocation(p, a); }
     return { p, u };
   }
-  const P = { leaf: prog(VL, FB), wood: prog(VW, FB), bird: prog(VB, FB), light: prog(VQ, FL), wall: prog(VQ, FW), comp: prog(VQ, FC) };
+  const P = { leaf: prog(VL, FB), wood: prog(VW, FB), bird: prog(VB, FB), comp: prog(VQ, FC) };
+  // each wall has its own small programs, made when it is first seen
+  const own = {}, forPlace = (k, n) => own[k + n] ??= prog(VQ, (k === 'light' ? FL : FW).replace('PLACE', `const int uPlace=${n};`));
   const none = gl.createVertexArray();
 
   const tex = (w, h, ifmt, fmt, type, mip, wrap) => {
@@ -282,7 +368,7 @@ const Light = canvas => {
     if (s) { for (const t of [s.lt, s.wt, s.ot]) t && gl.deleteTexture(t); for (const f of [s.lf, s.wf, s.of]) f && gl.deleteFramebuffer(f); }
     s = sets[name] = { w, h, lw, lh, wallFor: -1 };
     s.lt = HF ? tex(lw, lh, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, true) : tex(lw, lh, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, true); s.lf = fbo(s.lt);
-    s.wt = tex(w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, false); s.wf = fbo(s.wt);
+    s.wt = tex(w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, true); s.wf = fbo(s.wt);
     if (offscreen) { s.ot = tex(w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, false); s.of = fbo(s.ot); }
     return s;
   }
@@ -307,13 +393,13 @@ const Light = canvas => {
     grow(sc.species, sc.seed, sc.frac); occlude(sc.T, sc.wind, sc.birds);
     gl.bindVertexArray(none); gl.disable(gl.BLEND);
     if (s.wallFor !== sc.place) {
-      s.wallFor = sc.place; gl.bindFramebuffer(gl.FRAMEBUFFER, s.wf); gl.viewport(0, 0, w, h); gl.useProgram(P.wall.p);
-      gl.uniform2f(P.wall.u.uRes, w, h); gl.uniform2f(P.wall.u.uView, ...view); gl.uniform1i(P.wall.u.uPlace, sc.place); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      s.wallFor = sc.place; gl.bindFramebuffer(gl.FRAMEBUFFER, s.wf); gl.viewport(0, 0, w, h); const W = forPlace('wall', sc.place); gl.useProgram(W.p);
+      gl.uniform2f(W.u.uRes, w, h); gl.uniform2f(W.u.uView, ...view); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindTexture(gl.TEXTURE_2D, s.wt); gl.generateMipmap(gl.TEXTURE_2D);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, s.lf); gl.viewport(0, 0, s.lw, s.lh); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
-    const L = P.light.u; gl.useProgram(P.light.p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    const PL = forPlace('light', sc.place), L = PL.u; gl.useProgram(PL.p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, occ); gl.uniform1i(L.uOcc, 0);
-    gl.uniform2f(L.uRes, s.lw, s.lh); gl.uniform2f(L.uIds, ...(fr ? fr.ids : [-1, 1])); gl.uniform2f(L.uView, ...view); gl.uniform1i(L.uPlace, sc.place); gl.uniform1f(L.uT, sc.T); gl.uniform1f(L.uCup, sc.cup); gl.uniform1f(L.uRain, sc.rain || 0);
+    gl.uniform2f(L.uRes, s.lw, s.lh); gl.uniform2f(L.uIds, ...(fr ? fr.ids : [-1, 1])); gl.uniform2f(L.uView, ...view); gl.uniform1f(L.uT, sc.T); gl.uniform1f(L.uCup, sc.cup); gl.uniform1f(L.uRain, sc.rain || 0);
     let dir = [0, 0];
     for (const o of sc.sources) {
       const n = disc(o.lit, o.dim ?? 1); if (!n) continue;
@@ -332,7 +418,7 @@ const Light = canvas => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, opt.name ? s.of : null); gl.viewport(0, 0, w, h);
     const C = P.comp.u; gl.useProgram(P.comp.p); gl.uniform1i(C.uL, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, s.wt); gl.uniform1i(C.uWall, 1); gl.activeTexture(gl.TEXTURE0);
     gl.uniform2f(C.uRes, w, h); const px = Math.max(1, h / 900); gl.uniform2f(C.uPx, px / w, px / h); gl.uniform2f(C.uDir, ...dir);
-    gl.uniform3f(C.uAmb, ...sc.amb); gl.uniform3f(C.uBou, ...sc.bou); gl.uniform1f(C.uExp, sc.exp); gl.uniform1f(C.uSeed, opt.seed ?? (sc.T * 7.3 % 10)); gl.uniform1f(C.uBW, opt.bw ? 1 : 0); gl.uniform1f(C.uBump, [4.2, 4.6, 3.4, 2.2, 4.2, 3.4][sc.place]); gl.uniform1f(C.uFade, sc.fade ?? 1);
+    gl.uniform3f(C.uAmb, ...sc.amb); gl.uniform3f(C.uBou, ...sc.bou); gl.uniform1f(C.uExp, sc.exp); gl.uniform1f(C.uSeed, opt.seed ?? (sc.T * 7.3 % 10)); gl.uniform1f(C.uBW, opt.bw ? 1 : 0); gl.uniform1f(C.uBump, [4.2, 4.6, 3.4, 2.2, 4.2, 3.4, 3.6, 3.8, 3.6, 4.4, 2.4, 4.0][sc.place]); gl.uniform1f(C.uFade, sc.fade ?? 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (!opt.name) return;
     const px8 = new Uint8ClampedArray(w * h * 4), row = w * 4; gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(px8.buffer));

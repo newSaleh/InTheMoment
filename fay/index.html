@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>فيء</title>
-<meta name="claude:search" content="جدارٌ يقع عليه ضوء اللحظة الحاضرة: شمس المدينة وقمرها محسوبان فلكيًّا، من الرياض وحراز وعمّان وطوكيو ونيويورك وسياتل أو أي مدينة تضيفها، يمرّان بنافذة وأوراق شجر تحرّكها الريح، مع عود مولَّد حسابيًّا. عليه الساعة واسمها العربي القديم. تُسحب الشاشة ليتحرّك النهار ثم يُعاد إلى الآن، وتُلتقط صورة واحدة في اليوم وتُحفظ في علبة. A living wall of komorebi, dappled light and shadow, an ambient art clock.">
+<meta name="claude:search" content="جدارٌ يقع عليه ضوء اللحظة الحاضرة: شمس المدينة وقمرها محسوبان فلكيًّا، من الرياض وحائل والحجاز واليمن وعمّان ومصر والكويت والمغرب وفلسطين وطوكيو ونيويورك وسياتل أو أي مدينة تضيفها، يمرّان بنافذة وأوراق شجر تحرّكها الريح، مع عود مولَّد حسابيًّا. عليه الساعة واسمها العربي القديم. تُسحب الشاشة ليتحرّك النهار ثم يُعاد إلى الآن، وتُلتقط صورة واحدة في اليوم وتُحفظ في علبة. A living wall of komorebi, dappled light and shadow, an ambient art clock.">
 <meta name="theme-color" content="#15110d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -70,9 +70,9 @@ h1,h2,h3,p{margin:0;font-weight:400}
 #day{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center}
 #now{font-size:20px;font-weight:500;padding:0 16px;margin-inline-end:18px;background:var(--ink);color:var(--wall);text-shadow:none;border-radius:22px}#now[hidden]{display:none}#now[hidden]+#scrub{grid-column:1/-1}
 #scrub{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:none;cursor:pointer;direction:ltr}
-#scrub::-webkit-slider-runnable-track{height:2px;background:rgba(243,230,208,.42)}
-#scrub::-moz-range-track{height:2px;background:rgba(243,230,208,.42)}
-#scrub::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--ink);margin-top:-8px;border:0}
+#scrub::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--sky,rgba(243,230,208,.42))}
+#scrub::-moz-range-track{height:4px;border-radius:2px;background:var(--sky,rgba(243,230,208,.42))}
+#scrub::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--ink);margin-top:-7px;border:0;box-shadow:0 0 0 3px rgba(16,11,7,.75)}
 #scrub::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--ink);border:0}
 #mini{position:fixed;bottom:calc(20px + var(--b));inset-inline-start:clamp(18px,3.4vw,44px);font-size:24px;font-weight:500;pointer-events:none;text-shadow:0 1px 10px #000,0 0 3px #000}
 #hud:not(.off)~#mini{opacity:0}
@@ -152,13 +152,15 @@ h1,h2,h3,p{margin:0;font-weight:400}
   <h3>أضف مدينة</h3>
   <label for="find" hidden>ابحث عن مدينة</label><input id="find" type="search" autocomplete="off" placeholder="اسم المدينة، بالعربية أو الإنجليزية">
   <div id="found"></div>
-  <p style="margin-top:26px">لكلِّ مدينةٍ شمسُها وقمرها وساعتها، وتختار لها الجدار الذي تحبّ من الجدران الستة. وفي الويدجت: اضغط عليه مطوّلًا، ثم Edit Widget، واختر المدينة.</p>
+  <p style="margin-top:26px">لكلِّ مدينةٍ شمسُها وقمرها وساعتها، وتختار لها ما تحبّ من اثني عشر جدارًا. وفي الويدجت: اضغط عليه مطوّلًا، ثم Edit Widget، واختر المدينة.</p>
 </main></section>
 
 <section id="words" class="sheet ui off" aria-label="ما هذا الضوء؟"><header><h2>ما هذا الضوء؟</h2><button data-close>أغلق</button></header><main>
   <h3>ما هذه الصفحة؟</h3>
   <p>ساعةٌ من ضوء. ما على الجدار هو ضوء هذه الدقيقة في المدينة التي اخترتها: الشمس في موضعها الحقيقي الآن، أو القمر ليلًا. تنتقل البقعة على الجدار مع مرور اليوم وتميل ويتغيّر لونها، فتعرف الوقت بنظرة، وتحتها الساعة بالأرقام. إذا سحبت الجدار ذهبتَ إلى وقتٍ آخر، وزرّ «عُد إلى الآن» يرجعك.</p>
   <p>«اجلس ١٠ دقائق» يخفي كلَّ كتابة ويُسكت العود ويترك الضوء والريح، ثم ينبّهك العود عند النهاية.</p>
+  <h3 id="aboutof"></h3>
+  <p id="about"></p>
   <h3>أسماء الظلّ</h3>
   <dl id="defs"></dl>
   <h3>أربعٌ وعشرون ساعة</h3>
@@ -169,7 +171,7 @@ h1,h2,h3,p{margin:0;font-weight:400}
   <h3>ما الذي تراه</h3>
   <p>موضع الشمس والقمر محسوبٌ لهذه الدقيقة، وطور القمر حقيقي. أما الشجرة فتنبت كلَّ يومٍ على هيئةٍ لا تتكرّر. <span id="wxnote"></span></p>
   <p>بقع الضوء المستديرة ليست رسمًا: كلُّ فُرجةٍ بين الأوراق تعمل كثقب كاميرا، فتطبع على الجدار صورةَ قرص الشمس. واليابانيون يسمّون هذا الضوء «كوموريبي»، وكان هيراياما في فيلم <bdi>Perfect Days</bdi> يصوّره كلَّ يومٍ في استراحة الغداء.</p>
-  <p>والعود لا تسجيل فيه: أوتاره معادلات، وأرباع نغماته مضبوطة، ولا تبدأ جملةٌ منه في الغالب إلا إذا هبّت الريح. اختيار المقام لكل ساعة اجتهادٌ لا تقليدٌ موروث.</p>
+  <p>والعود لا تسجيل فيه: أوتاره معادلات، وأرباع نغماته مضبوطة، ولا تبدأ جملةٌ منه في الغالب إلا إذا هبّت الريح. اختيار المقام لكلِّ ساعةٍ وبلدٍ اجتهادٌ لا تقليدٌ موروث.</p>
   <p>تعريفا الظلّ والفيء من مادة «ظلل»، والسمر من مادة «سمر»، في لسان العرب.</p>
 </main></section>
 

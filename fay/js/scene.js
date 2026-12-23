@@ -1,13 +1,29 @@
 // From a place and an instant to what falls on the wall.
 const Scene = (() => {
-  // the six walls: the trees that grow outside, how cloudy the place feels when no weather is known, and its own brightness
+  // the walls: the trees that grow outside, how cloudy the place feels when no weather is known, and its own brightness
   const WALLS = [
     { name: 'الرياض', trees: ['palm', 'sidr', 'talh'], cloud: .25 }, { name: 'حَراز', trees: ['coffee'], cloud: .5 }, { name: 'عمّان', trees: ['olive'], cloud: .5 },
-    { name: 'طوكيو', trees: ['maple'], cloud: .4, gain: 1.4 }, { name: 'نيويورك', trees: ['plane'], cloud: .45, gain: 1.25 }, { name: 'سياتل', trees: ['fir'], cloud: .8, gain: 1.15, wet: 1 }
+    { name: 'طوكيو', trees: ['maple'], cloud: .4, gain: 1.4 }, { name: 'نيويورك', trees: ['plane'], cloud: .45, gain: 1.25 }, { name: 'سياتل', trees: ['fir'], cloud: .8, gain: 1.15, wet: 1 },
+    { name: 'حائل', trees: ['athel', 'talh'], cloud: .25, gain: 1.25 }, { name: 'الحجاز', trees: ['neem', 'palm'], cloud: .3, gain: 1.15 },
+    { name: 'مصر', trees: ['gumm', 'palm'], cloud: .25, gain: 1.2 }, { name: 'الكويت', trees: ['sidr', 'palm'], cloud: .25, gain: 1.15 },
+    { name: 'المغرب', trees: ['naranj'], cloud: .4, gain: 1.3 }, { name: 'فلسطين', trees: ['olive', 'orange'], cloud: .45, gain: 1.1 }
   ];
+  // what each wall takes from its country, and the maqams of its morning, afternoon, evening and late night
+  const ABOUT = [
+    ['طينٌ نجديّ مشقّق، وفُرَجٌ مثلّثة كالتي في بيوت نجد القديمة، ونخلةٌ أو سدرةٌ أو طلحة.', 'rast bayati rast bayati'],
+    ['قَمَريّةٌ من الجصّ والزجاج الملوّن فوق الشبّاك، وغصن بُنّ.', 'bayati rast bayati hijaz'],
+    ['حجرٌ أبيض، وقوسان فوقهما كوّة، وزيتونة.'], ['شبكةٌ من خشب الأرز، وقَيقَبٌ يعرى في الشتاء.'],
+    ['طوبٌ قديم، وظلُّ سلّم الحريق، ودُلْبة.'], ['ألواحٌ مطليّة، ومطرٌ على الزجاج، وتنّوبة.'],
+    ['جرانيتٌ أحمر كصخر أجا وسلمى، ووردةٌ مخرّمة في الجصّ، وأثلةٌ أو طلحة. والحدّ المسنّن أسفل الضوء جبلٌ يعلو كلّما نزلت الشمس.', 'rast bayati rast bayati'],
+    ['روشانٌ من خشبٍ منقوش كرواشين جدة القديمة، وكلسٌ على حجرٍ مرجانيّ تشدّه عوارض الخشب، ونيمةٌ أو نخلة.', 'rast hijaz hijaz bayati'],
+    ['مشربيّةٌ من خشبٍ مخروط، وصفوفٌ من حجرٍ أبيض وأحمر كالتي في القاهرة المملوكيّة، وجُمَّيزةٌ أو نخلة.', 'rast bayati nahawand hijaz'],
+    ['قضبانٌ في إطارٍ من الساج، وجصٌّ تقشّر عن صخر البحر، وصاري بُومٍ وحباله تتمايل في الخارج، وسدرةٌ أو نخلة.', 'rast bayati hijaz bayati'],
+    ['قوسٌ كحدوة الفرس، ونجومٌ مثمّنة من زجاجٍ ملوّن، وتادلاكت مرّاكش، ونارنجة.', 'nahawand hijaz hijaz kurd'],
+    ['ثلاثة أقواسٍ في حجرٍ قدسيّ، وستارةٌ مطرّزةٌ بالأحمر، وزيتونةٌ أو برتقالة.', 'bayati rast hijaz saba']];
+  WALLS.forEach((w, i) => { w.about = ABOUT[i][0]; w.maqam = ABOUT[i][1]?.split(' '); });
   const place = (id, wall) => { const c = CITIES.find(c => c[0] === id); return c && { id, name: c[1], en: c[2], lat: c[3], lng: c[4], tz: c[5], wall: WALLS[wall] ? wall : c[6] }; };
-  const PLACES = ['riyadh', 'haraz', 'amman', 'tokyo', 'newyork', 'seattle'].map(id => place(id));
-  const TREE = { palm: 'نخلة', sidr: 'سِدرة', talh: 'طَلْحة', coffee: 'غصنُ بُنّ', olive: 'زيتونة', maple: 'قَيقَب', plane: 'دُلْبة', fir: 'تَنُّوبة' };
+  const PLACES = ['riyadh', 'hail', 'haraz', 'amman', 'tokyo', 'newyork', 'seattle'].map(id => place(id));
+  const TREE = { palm: 'نخلة', sidr: 'سِدرة', talh: 'طَلْحة', coffee: 'غصنُ بُنّ', olive: 'زيتونة', maple: 'قَيقَب', plane: 'دُلْبة', fir: 'تَنُّوبة', athel: 'أَثْلة', neem: 'نِيمة', gumm: 'جُمَّيزة', naranj: 'نارنجة', orange: 'برتقالة' };
   const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
   const fmt = {}, parts = (ms, p) => {
     const f = fmt[p.id] ??= new Intl.DateTimeFormat('en-CA', { timeZone: p.tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -51,7 +67,7 @@ const Scene = (() => {
     if (useMoon && mI > .01) { const ph = 1 - 2 * mo.lit, sd = Math.sin((mo.az - k.sun.az) * Math.PI / 180) > 0 ? 1 : -1; src.push({ kind: 'moon', col: [.36, .58, 1.0].map(x => x * .52 * mI * (1 - cl * .8)), d: clamp(mo.ha / 95, -1, 1), el: mo.alt, rad: 1, lit: mo.lit > .97 ? null : (x, y) => x * sd > ph * Math.sqrt(Math.max(0, 1 - y * y)) }); }
     const lamp = dark * (1 - (useMoon ? sm(1, 10, mo.alt) : 0));
     if (lamp > .01) src.push({ kind: 'lamp', col: [1.0, .50, .17].map(x => x * .30 * lamp), d: .42, el: 38, rad: 1.7, lit: null });
-    const amb = [.008 + .046 * day1, .013 + .058 * day1, .030 + .074 * day1].map((x, i) => x * (.35 + .65 * open) * (1 - .25 * cl) + [.05, .016, .012][i] * warm).map(x => x * (p.wall === 1 ? .6 : 1));
+    const amb = [.010 + .051 * day1, .013 + .044 * day1, .029 + .038 * day1].map((x, i) => x * (.35 + .65 * open) * (1 - .25 * cl) + [.05, .016, .012][i] * warm).map((x, i) => x * (p.wall === 1 ? .6 : 1));
     const word = a > -.833 ? (d < 0 ? 'ظل' : 'فيء') : a > -9 ? (f < .5 ? 'شفق' : 'غبش') : (useMoon && mo.alt > 2 ? 'سمر' : 'سراج');
     return {
       species, seed, frac: Trees.foliage(species, p.lat < 0 ? (doy + 182) % 365 : doy), place: p.wall, rain, T: ((t % 600) + 600) % 600, wind: W, birds: birds(t, a < 0), sources: src,
