@@ -1,4 +1,5 @@
-{
+// One function, not a bare block: the engine of Safari 16 and older loses a block's variables inside functions that are declared in it
+(() => {
   const $ = id => document.getElementById(id), HOUR = 36e5, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   // inside the Mac app: {mode: 'window' | 'idle' | 'sit' | 'print', sound}
   const MAC = window.FAYMAC, QUIET = MAC?.mode === 'idle' || MAC?.mode === 'sit', tell = m => { try { window.webkit.messageHandlers.fay.postMessage(m); } catch { } };
@@ -43,7 +44,7 @@
   // ---- renderer
   const cv = $('wall'); let R = null, dead = false;
   try { R = Light(cv); } catch (e) { console.error(e); }
-  if (!R) { $('idef').textContent = 'هذا المتصفّح لا يدعم WebGL 2، والجدار يحتاج إليه. افتحها من متصفّح أحدث.'; document.querySelector('#intro small').hidden = true; dead = true; }
+  if (!R) { $('idef').textContent = 'هذا المتصفّح لا يدعم WebGL 2، والجدار يحتاج إليه. افتحها من متصفّح أحدث.'; document.querySelector('#intro small').hidden = true; dead = true; tell({ log: 'no WebGL 2 here' }); }
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); dead = true; });
   cv.addEventListener('webglcontextrestored', () => { try { R = Light(cv); dead = false; fit(); } catch { } });
   const small = Math.min(innerWidth, innerHeight) < 600; let scale = Math.min(devicePixelRatio || 1, small ? 1.7 : 1.3);
@@ -68,9 +69,15 @@
     if (lapse && n - lapse.t0 > lapse.dur) { touched = n; present(); show(); }
     fade += Math.sign(aim - fade) * Math.min(Math.abs(aim - fade), s * (aim ? .55 : 2.6)); if (!aim && fade <= .001 && then) { then(); then = null; aim = 1; }
     if (covered() && n - lastWall < 900) return; lastWall = n;
-    const sc = Scene.at(nowMs(), clock(), place, lapse?.day, travel || lapse ? null : weather()); info = sc.info; sc.fade = fade * fade * (3 - 2 * fade); R.draw(sc);
+    const sc = Scene.at(nowMs(), clock(), place, lapse?.day, travel || lapse ? null : weather()); info = sc.info; sc.fade = fade * fade * (3 - 2 * fade); R.draw(sc); if (MAC && !checked && fade >= 1) check();
     label(); music(sc);
   }
+  // in the Mac app: say in its log whether light really reached the screen
+  let checked = false; const check = () => {
+    checked = true; const g = R.gl, px = new Uint8Array(4 * 64), w = cv.width, h = cv.height; let most = 0, sum = 0, n = 0;
+    for (let y = 1; y < 12; y++) for (let x = 1; x < 12; x++) { g.readPixels(Math.floor(w * x / 12), Math.floor(h * y / 12), 8, 8, g.RGBA, g.UNSIGNED_BYTE, px); const l = (px[0] + px[1] + px[2]) / 3; most = Math.max(most, l); sum += l; n++; }
+    tell({ log: `drawn ${w}x${h}, lightest ${Math.round(most)}, mean ${Math.round(sum / n)}, error ${g.getError()}, ${place.id} ${info.name}` });
+  };
   function label() {
     const L = info.local, k = [Math.floor(L.h * 60 + .001), Math.floor(Date.now() / 6e4), info.name, info.word, info.tree, place.id, L.day, !!travel, !!lapse].join(); if (document.activeElement !== $('scrub') || !scrubbing) $('scrub').value = Math.round(L.h * 60);
     if (k === shown) return; shown = k; const ms = nowMs(); paintDay(ms);
@@ -324,4 +331,4 @@
     entered = true; document.body.style.cursor = cv.style.cursor = 'none'; $('intro').hidden = true; $('mini').classList.remove('off'); wake(); if (MAC.mode === 'sit') $('sit').onclick(); else if (MAC.hand) hint('للخروج: نقرةٌ أو أيُّ مفتاح', 4500);
   }
   window.fay = { desk, go, present, get info() { return info; }, get photos() { return photos; } };
-}
+})();
