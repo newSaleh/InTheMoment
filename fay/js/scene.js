@@ -53,7 +53,7 @@ const Scene = (() => {
     const cl = wx ? clamp(.70 * sm(.30, 1, wx.c) + .30 * wx.c * (n1(t / 31 + dn) - .4), 0, .80) : clamp(sm(.74 - .30 * wl.cloud * n1(dn * 1.37), .98 - .22 * wl.cloud, n1(t / 31 + dn)) * .72 + .22 * rain, 0, .80);
     // the sun
     const am = 1 / (Math.sin(Math.max(a, 0) * Math.PI / 180) + .15 * Math.pow(Math.max(a, 0) + 3.885, -1.253));
-    let c = [.055, .125, .29].map(x => Math.exp(-x * am * .9)); const mx = Math.max(...c); c = c.map(x => x / mx);
+    let c = [.055, .125, .29].map(x => Math.exp(-x * am * .9)); const mx = Math.max(...c); c = c.map(x => x / mx); { const g = c[0] * .3 + c[1] * .55 + c[2] * .15; c = c.map(x => x + (g * 1.12 - x) * cl * .75); }   // under heavy cloud the sun loses its gold
     const I = Math.pow(sm(-.9, 11, a), .7), ecl = k.ecl && a > 0 ? k.ecl : null, d = clamp(k.sun.ha / Math.max(30, (sp.up ? (sp.b - sp.a) / 36e5 * 7.5 : 90)), -1, 1);
     let day1 = sm(-7, 14, a), open = 1;
     if (ecl) { let n = 0, m = 0; for (let y = -.95; y < 1; y += .1) for (let x = -.95; x < 1; x += .1) if (x * x + y * y < 1) { m++; if (Math.hypot(x - ecl.x, y - ecl.y) > ecl.k) n++; } open = n / m; }

@@ -6,14 +6,20 @@
   const SET = window.FAY, KEY = SET ? SET.key : 'fay.';   // a page made of a few chosen places keeps its own box
   const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(KEY + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch { } } };
   const at = (id, wall) => Scene.place(id, wall), SHAM = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
+  const HUMAYD = ['فلا الظلُّ من بردِ الضحى تستطيعُهُ', 'ولا الفَيءُ من بردِ العشيِّ تذوقُ', 'حُميد بن ثور الهلاليّ'];
   const WORDS = {
-    'ظل': ['ظِلّ', 'ظلُّ أوّل النهار، من الشروق إلى الزوال.'],
-    'فيء': ['فَيْء', 'الظلُّ بعد الزوال. سُمّي فيئًا لأنه فاء، أي رجع من جانبٍ إلى جانب.'],
-    'سمر': ['سَمَر', 'ظلُّ القمر؛ ثم صار اسمًا لحديث الليل، لأنهم كانوا يتحدّثون فيه.'],
-    'شفق': ['شَفَق', 'حُمرة الأفق بعد الغروب؛ ضوءٌ لا ظلَّ له.'],
-    'غبش': ['غَبَش', 'بقيّة الليل يخالطها أوّل الضوء.'],
-    'سراج': ['سِراج', 'لا قمرَ في الأفق؛ هذا مصباحٌ في الشارع.']
+    'ظل': ['ظِلّ', 'ظلُّ أوّل النهار، من الشروق إلى الزوال.', HUMAYD],
+    'فيء': ['فَيْء', 'الظلُّ بعد الزوال. سُمّي فيئًا لأنه فاء، أي رجع من جانبٍ إلى جانب.', HUMAYD],
+    'سمر': ['سَمَر', 'ظلُّ القمر؛ ثم صار اسمًا لحديث الليل، لأنهم كانوا يتحدّثون فيه.', ['كأنْ لم يكن بين الحَجونِ إلى الصفا', 'أنيسٌ، ولم يسمُر بمكّةَ سامرُ', 'عمرو بن الحارث بن مُضاض الجُرهُميّ']],
+    'شفق': ['شَفَق', 'حُمرة الأفق بعد الغروب؛ ضوءٌ لا ظلَّ له.', ['والشمسُ في شفقٍ يسيلُ نُضارُه', 'فوق العقيقِ على ذُرًى سوداءِ', 'خليل مطران، من قصيدة «المساء»']],
+    'غبش': ['غَبَش', 'بقيّة الليل يخالطها أوّل الضوء.', ['وقد أغتدي والطيرُ في وُكُناتِها', 'بمُنجردٍ قَيدِ الأوابدِ هيكلِ', 'امرؤ القيس، من المعلّقة']],
+    'سراج': ['سِراج', 'لا قمرَ في الأفق؛ هذا مصباحٌ في الشارع.', ['لعمري لقد لاحت عيونٌ كثيرةٌ', 'إلى ضوءِ نارٍ في يَفاعٍ تُحرَّقُ', 'الأعشى']]
   };
+  // a line for every one of the 24 named hours, written for this page
+  const SAY = ['أوّلُ الضوء لا يطرق الباب، يجده مفتوحًا.', 'من بكّر رأى الشارع قبل أن يلبس وجهه.', 'الظلالُ طويلة، كأنّ الأشياء نهضت قبلنا.', 'الضوء الآن يقول كلَّ شيءٍ بصوتٍ واضح.', 'كلُّ شيءٍ يقف في ظلّه ولا يبرحه.', 'أقصرُ ما يكون الظلّ، وأقربُ ما يكون من صاحبه.',
+    'مالت الشمس، فرجع الظلُّ من الجهة الأخرى.', 'الضوء يمدّ يده إلى آخر الغرفة.', 'النهار يجمع أشياءه على مهل.', 'ذهبٌ على الجدار، ولا أحد يملكه.', 'تطول الظلال حتى يلامس بعضُها بعضًا.', 'لا ينطفئ الضوء، إنما يذهب إلى قومٍ آخرين.',
+    'بقيّةُ كلامٍ قالته الشمس وهي تخرج.', 'يأتي الليل خيطًا خيطًا، فلا يُعرف متى أتى.', 'تُضاء النوافذ، فتصير المدينة سماءً ثانية.', 'هدأت الأصوات، وبقي ما كانت تغطّيه.', 'السواد على آخره، والعين تتعلّم أن ترى فيه.', 'الليل يخفّف خطوه، كمن يحمل نائمًا.',
+    'ما بقي من الليل صار أقلَّ ممّا مضى.', 'وسطُ الليل: لا يُطلب منك فيه شيء.', 'ساعةٌ رقيقة، لو رفعتَ صوتك لانكسرت.', 'خيطٌ في الشرق، ومنه يُنسج النهار.', 'تعود للأشياء ألوانُها، واحدًا بعد واحد.', 'نافذةٌ تُفتح، فيدخل اليوم بلا موعد.'];
   const ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
   const el = (tag, txt, cls) => { const e = document.createElement(tag); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; };
   const hijri = (ms, p) => { try { return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-arab', { timeZone: p.tz, day: 'numeric', month: 'long' }).format(ms); } catch { return ''; } };
@@ -47,7 +53,7 @@
   if (!R) { $('idef').textContent = 'هذا المتصفّح لا يدعم WebGL 2، والجدار يحتاج إليه. افتحها من متصفّح أحدث.'; document.querySelector('#intro small').hidden = true; dead = true; tell({ log: 'no WebGL 2 here' }); }
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); dead = true; });
   cv.addEventListener('webglcontextrestored', () => { try { R = Light(cv); dead = false; fit(); } catch { } });
-  const small = Math.min(innerWidth, innerHeight) < 600; let scale = Math.min(devicePixelRatio || 1, small ? 1.7 : 1.3);
+  const small = Math.min(innerWidth, innerHeight) < 600; let scale = Math.min(devicePixelRatio || 1, small ? 2 : 1.5);
   const fit = () => { const w = Math.round(innerWidth * scale), h = Math.round(innerHeight * scale); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } };
   addEventListener('resize', fit); fit();
 
@@ -64,12 +70,13 @@
     if (asleep && n - lastWall < 6e4) return;
     const dt = n - last; if (dt < 39) return; last = n; const s = Math.min(dt, 100) / 1000;
     if (document.hidden) return;
-    if (dt < 400) { slow = slow * .95 + dt * .05; if (n > 6000 && slow > 70 && scale > .6) { scale *= .8; slow = 42; fit(); } }
+    if (dt < 400) { slow = slow * .95 + dt * .05; if (n > 6000 && slow > 64 && scale > .6) { scale *= .8; slow = 42; fit(); } }
     if (Math.abs(vel) > .5 && travel && !drag) { travel.ms += vel * s * 1000; vel *= Math.pow(.02, s); }
     if (lapse && n - lapse.t0 > lapse.dur) { touched = n; present(); show(); }
+    if (aim) aim = entered || dead ? 1 : .8;                       // behind the first word the wall waits a little darker, and opens at the touch
     fade += Math.sign(aim - fade) * Math.min(Math.abs(aim - fade), s * (aim ? .55 : 2.6)); if (!aim && fade <= .001 && then) { then(); then = null; aim = 1; }
     if (covered() && n - lastWall < 900) return; lastWall = n;
-    const sc = Scene.at(nowMs(), clock(), place, lapse?.day, travel || lapse ? null : weather()); info = sc.info; sc.fade = fade * fade * (3 - 2 * fade); R.draw(sc); if (MAC && !checked && fade >= 1) check();
+    const sc = Scene.at(nowMs(), clock(), place, lapse?.day, travel || lapse ? null : weather()); info = sc.info; sc.fade = fade * fade * (3 - 2 * fade); R.draw(sc); if (MAC && !checked && fade >= .8) check();
     label(); music(sc);
   }
   // in the Mac app: say in its log whether light really reached the screen
@@ -78,15 +85,17 @@
     for (let y = 1; y < 12; y++) for (let x = 1; x < 12; x++) { g.readPixels(Math.floor(w * x / 12), Math.floor(h * y / 12), 8, 8, g.RGBA, g.UNSIGNED_BYTE, px); const l = (px[0] + px[1] + px[2]) / 3; most = Math.max(most, l); sum += l; n++; }
     tell({ log: `drawn ${w}x${h}, lightest ${Math.round(most)}, mean ${Math.round(sum / n)}, error ${g.getError()}, ${place.id} ${info.name}` });
   };
+  let named = '';
   function label() {
-    const L = info.local, k = [Math.floor(L.h * 60 + .001), Math.floor(Date.now() / 6e4), info.name, info.word, info.tree, place.id, L.day, !!travel, !!lapse].join(); if (document.activeElement !== $('scrub') || !scrubbing) $('scrub').value = Math.round(L.h * 60);
+    const L = info.local, k = [Math.floor(L.h * 60 + .001), Math.floor(Date.now() / 6e4), info.name, info.word, info.tree, place.id, L.day, !!travel, !!lapse].join(); if (document.activeElement !== $('scrub') || !scrubbing) $('scrub').value = Math.round(L.h * 60); { const s = Astro.sunAlt(nowMs(), place), m = info.sky.moon, o = s > -1 ? toneOf(Math.max(s, 1)) : m.alt > 2 && m.lit > .06 ? '#dbe6ff' : '#e9b98a'; if (o !== orb) { orb = o; $('scrub').style.setProperty('--orb', o); $('scrub').style.setProperty('--halo', o + (s > -1 ? '88' : '55')); } }
     if (k === shown) return; shown = k; const ms = nowMs(); paintDay(ms);
-    $('hour').textContent = info.name; $('time').textContent = time(L.h); $('mini').textContent = `${time(L.h)}، ${info.name}`; $('now').textContent = `عُد إلى الآن، ${timeAt(Date.now(), place)}`; $('line').textContent = [WORDS[info.word][0], info.tree, place.name, sky()].filter(Boolean).join('، ');
+    if (named !== info.name) { const first = !named; named = info.name; for (const [i, t] of [['hour', info.name], ['say', SAY[info.hour]]]) { const e = $(i); e.textContent = t; e.classList.remove('swap'); if (!first) { void e.offsetWidth; e.classList.add('swap'); } } if (!first && !travel && !lapse && !sitting && entered && $('hud').classList.contains('off') && !covered()) hint(`${info.name}. ${SAY[info.hour]}`, 9000); }
+    $('time').textContent = time(L.h); $('mini').textContent = `${time(L.h)}، ${info.name}`; $('now').textContent = `عُد إلى الآن، ${timeAt(Date.now(), place)}`; $('line').textContent = [WORDS[info.word][0], info.tree, place.name, sky()].filter(Boolean).join('، ');
     $('date').textContent = `${week(ms, place)} ${hijri(ms, place)}، ${miladi(L)}${travel || lapse ? ' ' + ar(L.y) : ''}`;
     if (!entered) { $('iword').textContent = WORDS[info.word][0]; $('idef').textContent = WORDS[info.word][1]; $('iwhen').textContent = `هذا ضوء ${place.name} الآن، ${time(L.h)}`; }
   }
   // the slider wears the light of its day: night, dusk, the low golden sun, and white day
-  let painted = ''; const SKY = [[-12, '#2b3350'], [-6, '#4b4a72'], [-2, '#a0596a'], [0, '#e8843c'], [3, '#ffb347'], [6, '#ffd98a'], [14, '#f3e6d0']];
+  let painted = '', orb = ''; const SKY = [[-12, '#2b3350'], [-6, '#4b4a72'], [-2, '#a0596a'], [0, '#e8843c'], [3, '#ffb347'], [6, '#ffd98a'], [14, '#f3e6d0']];
   const toneOf = a => (SKY.find(([x]) => a <= x) || SKY[SKY.length - 1])[1];
   function paintDay(ms) {
     const k = place.id + info.local.day; if (k === painted) return; painted = k; const t0 = ms - info.local.h * HOUR, c = [];
@@ -137,7 +146,7 @@
   const ownSync = () => { if (!own) return; const on = voice === 'own' && loud && entered && !sitting; if (on && own.paused && !own.error && !own.asking) { own.asking = true; own.play().then(() => ownGain.gain.setTargetAtTime(.9, ctx.currentTime, .9)).catch(() => { }).finally(() => { own.asking = false; }); } else if (!on) ownOff(); };
   function click() { if (!ctx || ctx.state !== 'running') return; const b = ctx.createBuffer(1, ctx.sampleRate * .09, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) { const t = i / ctx.sampleRate; d[i] = (Math.random() * 2 - 1) * .28 * (Math.exp(-t * 420) + .7 * Math.exp(-Math.abs(t - .055) * 500)); } const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(); }
   document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? (ownOff(), ctx.suspend()) : loud && !asleep && ctx.resume(); });
-  const setSound = () => { $('sound').setAttribute('aria-pressed', loud); $('sound').textContent = loud ? 'أسكِت العود' : 'أسمِعني العود'; };
+  const setSound = () => { $('sound').setAttribute('aria-pressed', loud); $('sound').setAttribute('aria-label', loud ? 'أسكِت الصوت' : 'أسمِعني الصوت'); $('sound').title = $('sound').getAttribute('aria-label'); };
   $('sound').onclick = () => { loud = !loud; store.set('oud', loud); setSound(); if (loud) wake(); else { ownOff(); ctx?.suspend(); session(false); } };
   // a browser lets sound start only by a touch: any touch wakes it, also after a call or another app took it away
   const voices = () => { for (const b of document.querySelectorAll('[data-voice]')) b.setAttribute('aria-pressed', b.dataset.voice === voice); $('ownnote').textContent = ownName ? `الملف: ${ownName}` : ''; $('ownpick').textContent = ownName ? 'اختر ملفًّا آخر' : 'اختر ملفًّا'; };
@@ -233,7 +242,9 @@
   const closeTop = () => { for (const i of ['view', 'words', 'cities', 'ouds', 'box']) if (!$(i).classList.contains('off')) { i === 'view' ? shut() : close(i); return; } };
   document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { close(b.closest('.sheet').id); show(); });
 
+  $('tell').onclick = () => { show(); hint(Scene.WALLS[place.wall].about, 8000); };
   $('names').onclick = () => {
+    WORDS[info.word][2].forEach((t, i) => { $('verse').children[i].textContent = t; });
     const d = $('defs'); d.replaceChildren(); for (const k in WORDS) { const on = k === info.word ? 'on' : ''; d.append(el('dt', WORDS[k][0], on), el('dd', WORDS[k][1], on)); }
     const c = $('clock'); c.replaceChildren(); Scene.HOURS.forEach((h, i) => { const b = el('button', h, i === info.hour ? 'on' : ''); b.append(el('small', timeAt(hourAt(i, 0), place))); b.onclick = () => { close('words'); const t = hourAt(i); cut(() => go(t)); show(); }; c.append(b); });
     $('about').textContent = Scene.WALLS[place.wall].about; $('aboutof').textContent = `جدار ${Scene.WALLS[place.wall].name}`;
@@ -276,7 +287,7 @@
   const shapeOf = f => f.a ? Math.min(.8, Math.max(.6, f.a)) : .8;
   function develop(f, w, name) {
     const p = at(f.p, f.v) || known('riyadh'), sc = Scene.at(f.ms, f.t, p, null, f.wx), s = shapeOf(f), h = Math.round(w / s); let frame;
-    if (f.a) { const v = f.a >= 1 ? 1.5 : Math.max(1.5, .92 / f.a), side = Math.min(v * f.a, v * s); frame = { v: side / s, ids: [-1, 1], x: 0, y: 0, slip: Math.min(.85, .40 * v * f.a) }; }
+    if (f.a) { const v = f.z || (f.a >= 1 ? 1.5 : Math.max(1.5, .92 / f.a)), side = Math.min(v * f.a, v * s); frame = { v: side / s, ids: [-1, 1], x: 0, y: 0, slip: Math.min(.85, .40 * v * f.a) }; }
     const c = R.draw(sc, { name, w, h, bw: true, q: .7, seed: f.t % 9, frame }); return { c, info: sc.info, p }; }
   const caption = f => { const p = at(f.p, f.v) || known('riyadh'), sc = Scene.at(f.ms, f.t, p, null, f.wx).info; return { a: sc.name, b: `${WORDS[sc.word][0]}، ${p.name}`, d: `${week(f.ms, p)} ${hijri(f.ms, p)}، ${ar(sc.local.d)} ${SHAM[sc.local.m - 1]} ${ar(sc.local.y)}`, t: time(sc.local.h) }; };
   function look(k, wet) {
@@ -287,7 +298,7 @@
   $('shot').onclick = () => {
     if (travel || lapse) { hint('الكاميرا لا تلتقط إلا الحاضر'); cut(present); return show(); }
     if (dead) return; const ms = Date.now(), k = photoDay(ms, place); spare = photos[k] && !photos[k].gone ? photos[k] : null;
-    photos[k] = stamp({ ms, t: clock(), p: place.id, v: place.wall, a: +(innerWidth / innerHeight).toFixed(3), wx: weather(), line: '' }); prints.delete(k); persist(k); click(); clearTimeout(hideT); $('hud').classList.add('off'); aim = 0; then = () => look(k, true);
+    photos[k] = stamp({ ms, t: clock(), p: place.id, v: place.wall, a: +(innerWidth / innerHeight).toFixed(3), z: +R.viewOf(innerWidth, innerHeight)[1].toFixed(3), wx: weather(), line: '' }); prints.delete(k); persist(k); click(); clearTimeout(hideT); $('hud').classList.add('off'); aim = 0; then = () => look(k, true);
   };
   let typing = 0; $('back').addEventListener('input', () => { if (!photos[current]) return; photos[current] = stamp({ ...photos[current], line: $('back').value }); store.set('box', photos); clearTimeout(typing); const k = current; typing = setTimeout(() => persist(k), 700); });
   $('back').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); shut(); } });
@@ -323,7 +334,7 @@
   }
   const quiet = p => Promise.resolve(p).catch(e => console.warn(e?.code || e?.name || e));
   const valid = (k, v) => /^\d{4}-\d\d-\d\d$/.test(k) && v && typeof v.at === 'number' && (v.gone || (Number.isFinite(v.ms) && Number.isFinite(v.t)));
-  const clean = v => v.gone ? { gone: true, at: v.at } : { ms: v.ms, t: v.t, p: String(v.p), ...(Number.isInteger(v.v) ? { v: v.v } : {}), ...(v.a > .2 && v.a < 6 ? { a: v.a } : {}), ...(v.wx && [v.wx.c, v.wx.w, v.wx.r].every(Number.isFinite) ? { wx: { c: v.wx.c, w: v.wx.w, r: v.wx.r } } : {}), line: String(v.line || '').slice(0, 280), at: v.at };
+  const clean = v => v.gone ? { gone: true, at: v.at } : { ms: v.ms, t: v.t, p: String(v.p), ...(Number.isInteger(v.v) ? { v: v.v } : {}), ...(v.a > .2 && v.a < 6 ? { a: v.a } : {}), ...(v.z >= 1 && v.z < 9 ? { z: v.z } : {}), ...(v.wx && [v.wx.c, v.wx.w, v.wx.r].every(Number.isFinite) ? { wx: { c: v.wx.c, w: v.wx.w, r: v.wx.r } } : {}), line: String(v.line || '').slice(0, 280), at: v.at };
   $('dump').onclick = () => quiet(give('fay-box.json', new Blob([JSON.stringify(photos)], { type: 'application/json' })));
   $('load').onclick = () => $('pick').click();
   $('pick').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const j = JSON.parse(await f.text()); let n = 0; for (const k in j) if (valid(k, j[k]) && !(photos[k]?.at >= j[k].at)) { photos[k] = clean(j[k]); prints.delete(k); persist(k); n++; } shelves(); hint(n ? `أُضيفت ${ar(n)} من النسخة` : 'لا جديد في هذه النسخة'); } catch { hint('هذا الملف ليس نسخةً من العلبة'); } };

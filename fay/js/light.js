@@ -202,7 +202,8 @@ const Light = canvas => {
       t*=textureLod(uOcc,b+k*uRad.z+vec2(uOx.z,uOy*.4),uLod.z).b;
       s+=w*t*uS[i].z;
     }
-    float gl=vn(q*vec2(5.2,2.6)+3.)*.6+vn(q*vec2(17.,6.5)+9.)*.4; s*=.80+.40*gl;   // old glass is never quite flat
+    float gl=vn(q*vec2(5.2,2.6)+3.)*.6+vn(q*vec2(17.,6.5)+9.)*.4; s*=.80+.40*gl;   // old glass is never quite flat, and draws threads of light
+    if(uPlace==1||uPlace==2||uPlace==4||uPlace==5||uPlace==9||uPlace==10){ vec2 w=q*vec2(2.3,1.5)+vec2(vn(q*vec2(2.1,1.3)+4.),vn(q*vec2(1.7,2.2)+11.))*1.6; float n=1.-abs(2.*vn(w)-1.),n2=1.-abs(2.*vn(w*2.3+5.)-1.); s*=.90+.42*pow(n,7.)+.20*pow(n2,8.); }
     o=vec4(s*uCol,1);
   }`;
 
@@ -225,8 +226,8 @@ const Light = canvas => {
     }else if(uPlace==2){
       float ch=.44,row=floor(p.y/ch),len=.92; vec2 g=vec2(p.x/len+.5*mod(row,2.)+.21*h1(vec2(row,3.)),p.y/ch); vec2 i=floor(g),f=fract(g);
       vec2 e=min(f,1.-f)*vec2(len,ch); float j=min(e.x,e.y)+.006*(mi-.5); float m=smoothstep(.006,.022,j);
-      float id=h1(i+2.),pk=fbm(p*vec2(15.,21.)+id*30.); h=.34*m+.26*pk+.10*hi+.10*id;
-      c=mix(vec3(.70,.60,.46),vec3(.86,.78,.64),id*.55+lo*.45); c*=.86+.22*pk; c=mix(vec3(.55,.47,.36),c,m);
+      float id=h1(i+2.),pk=fbm(p*vec2(15.,21.)+id*30.); h=.15*m+.27*pk+.12*hi+.09*id;
+      c=mix(vec3(.70,.60,.46),vec3(.86,.78,.64),id*.55+lo*.45); c*=.84+.24*pk+.05*hi; c=mix(vec3(.60,.52,.41)*(.82+.3*hi),c,m);
     }else if(uPlace==6){                                    // red granite of Aja, rough stones in a clay mortar
       vec2 g=p*vec2(1.02,1.62)+.16*vec2(mi,lo)+vec2(0,.12*sin(p.x*2.1)); vec2 i=floor(g),f=fract(g); float a=9.,b=9.; vec2 k=i;
       for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 n=vec2(x,y);vec2 d=n+.5+(h2(i+n)-.5)*.62-f;float l=max(abs(d.x),abs(d.y))*.55+length(d)*.45;if(l<a){b=a;a=l;k=i+n;}else b=min(b,l);}
@@ -277,18 +278,35 @@ const Light = canvas => {
     // the light rakes the wall: every grain and edge throws a short shadow of its own
     float sh=0.,j=h(gl_FragCoord.xy+3.); vec2 st=normalize(uDir+1e-4)*uPx*1.15; for(int i=1;i<9;i++){float k=float(i)+j-.5; sh=max(sh,textureLod(uWall,u+st*k,.6).a-w.a-.013*k-.020);} float thrown=1.-.72*smoothstep(0.,.075,sh);
     float ao=clamp(1.+(w.a-textureLod(uWall,u,3.5).a)*1.25+(w.a-textureLod(uWall,u,5.5).a)*.75,.42,1.22);
-    vec3 L=texture(uL,u).rgb, b1=vec3(0), b2=vec3(0); vec2 tl=1./vec2(textureSize(uL,0)); for(int i=0;i<8;i++){float t=float(i)*.785+j*.785; vec2 o=vec2(cos(t),sin(t))*(i%2==0?1.:.55)*tl; b1+=textureLod(uL,u+o*18.,4.2).rgb*.125; b2+=textureLod(uL,u+o*85.,6.2).rgb*.125;}
-    float vg=1.-.42*pow(length((u-.5)*vec2(1.05,1.)*1.25),2.2), top=clamp(1.-dot(gr,vec2(.25,.95))*uBump*.38,.6,1.4);
-    vec3 c=a*(uAmb*top*ao*vg*1.05 + L*bump*thrown*mix(1.,ao,.35) + (b1*.07+b2*.24)*uBou*ao);
-    c+=b1*.012+b2*.009;
+    vec3 L=texture(uL,u).rgb, b0=vec3(0), b1=vec3(0), b2=vec3(0); vec2 tl=1./vec2(textureSize(uL,0)); for(int i=0;i<8;i++){float t=float(i)*.785+j*.785; vec2 o=vec2(cos(t),sin(t))*(i%2==0?1.:.55)*tl; b0+=textureLod(uL,u+o*7.,2.6).rgb*.125; b1+=textureLod(uL,u+o*18.,4.2).rgb*.125; b2+=textureLod(uL,u+o*85.,6.2).rgb*.125;}
+    // the shade is not one grey: the sky cools it from above, the lit floor warms it from below, and it is lighter on the window's side
+    float day=clamp((uAmb.r+uAmb.g)*9.,0.,1.), side=(u.x-.5)*sign(uDir.x+1e-4), vg=1.-.40*pow(length((u-.5)*vec2(1.05,1.)*1.25),2.2), top=clamp(1.-dot(gr,vec2(.25,.95))*uBump*.38,.6,1.4);
+    vec3 sky=mix(vec3(1.20,1.00,.78),vec3(.86,.98,1.20),smoothstep(-.05,.95,u.y-side*.35)); sky=mix(vec3(1),sky,.35+.65*day);
+    vec3 fl=textureLod(uL,vec2(u.x*.8+.1,.34),7.2).rgb*pow(1.-clamp(u.y/.62,0.,1.),1.7);
+    vec3 c=a*(uAmb*sky*top*ao*vg*(1.12+.55*side) + L*bump*thrown*mix(1.,ao,.35) + (b1*.08+b2*.23+fl*.22)*uBou*ao*top);
+    c+=(b0*.030+b1*.026+b2*.020)*vec3(1.08,.98,.86);          // and light hangs in the air around itself
     c*=uExp*uFade;
-    float l=dot(c,vec3(.3,.5,.2))+1e-4;c*=pow(l/.42,.34);c=1.-exp(-c*1.55);c=pow(c,vec3(.4545));c=mix(c,smoothstep(0.,1.,c),.30);
+    // like film: a long shoulder keeps the grain of the wall inside the brightest light
+    float l=dot(c,vec3(.3,.55,.15))+1e-5,m=pow(l,1.32)*1.75,t=m*(1.+m/15.)/(1.+m); c*=t/l; c=mix(vec3(t),c,1.02-.30*smoothstep(.35,.95,t)); float mx=max(c.r,max(c.g,c.b)); if(mx>1.)c=mix(c/mx,vec3(1),clamp((mx-1.)*.25,0.,.5));
+    c=pow(max(c,0.),vec3(.4545)); c=mix(c,smoothstep(0.,1.,c),.26); float g0=dot(c,vec3(.3,.55,.15)); c*=mix(vec3(.965,.99,1.06),vec3(1.012,1.,.972),smoothstep(.10,.62,g0));
     // a print is the same picture without its colours: what was dark on the wall stays dark
     if(uBW>.5){float g=dot(c,vec3(.38,.48,.14));g=mix(g,smoothstep(0.,.96,g),.30);g+=(h(gl_FragCoord.xy+uSeed)+h(gl_FragCoord.yx+uSeed*17.+91.)-1.)*.060*(.35+g);c=vec3(g*.985+.010,g*.97+.010,g*.94+.010);}
     else c+=(h(gl_FragCoord.xy+uSeed)-.5)*.022;
     o=vec4(c,1);
   }`;
 
+  // dust in the beam: every speck is lit by the light that passes where it floats
+  const VM = `#version 300 es
+  uniform sampler2D uL; uniform float uT,uPx,uK,uW; uniform vec2 uDir,uRes; out vec4 vC; const float K=${K};
+  float h(float n){return fract(sin(n*91.3458)*47453.5453);}
+  void main(){ float i=float(gl_VertexID),a=h(i+1.),b=h(i+7.3),c=h(i+13.7),d=h(i+31.1); float big=step(.93,d);
+    float n1=1.+floor(3.*c),n2=2.+floor(5.*a),n3=17.+floor(22.*b);
+    vec2 p=vec2(fract(a+uT/600.*(c>.5?n1:-n1)+.03*sin(K*n3*uT+b*6.3)*(1.+uW)),fract(b-uT/600.*(1.+floor(2.*d))+.05*sin(K*n2*9.*uT+a*6.3)));
+    vec3 l=textureLod(uL,p-normalize(uDir+1e-4)*(.015+.13*c)*vec2(min(1.,uRes.y/uRes.x),min(1.,uRes.x/uRes.y)),big>.5?3.5:1.5).rgb; float m=dot(l,vec3(.33));
+    float tw=.55+.45*sin(K*floor(60.+90.*c)*uT+d*40.); float e=smoothstep(0.,.04,p.y)*smoothstep(1.,.96,p.y)*smoothstep(0.,.03,p.x)*smoothstep(1.,.97,p.x);
+    vC=vec4(l/(m+.35)*uK*e*(big>.5?.085:mix(.8,1.5,d)*tw*tw),big); gl_PointSize=uPx*(big>.5?mix(7.,15.,c):mix(1.6,3.6,c*c)); gl_Position=vec4(p*2.-1.,0,1); }`;
+  const FM = `#version 300 es
+  precision mediump float; in vec4 vC; out vec4 o; void main(){ float r=length(gl_PointCoord-.5)*2.; o=vec4(vC.rgb*(vC.a>.5?smoothstep(1.,.72,r)*(.7+.5*r):exp(-r*r*3.2)*smoothstep(1.,.8,r)),0.); }`;
   function prog(v, f) {
     const p = gl.createProgram();
     for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) {
@@ -301,7 +319,7 @@ const Light = canvas => {
     for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i).name; u[a.replace('[0]', '')] = gl.getUniformLocation(p, a); }
     return { p, u };
   }
-  const P = { leaf: prog(VL, FB), wood: prog(VW, FB), bird: prog(VB, FB), comp: prog(VQ, FC) };
+  const P = { leaf: prog(VL, FB), wood: prog(VW, FB), bird: prog(VB, FB), comp: prog(VQ, FC), mote: prog(VM, FM) };
   // each wall has its own small programs, made when it is first seen
   const own = {}, forPlace = (k, n) => own[k + n] ??= prog(VQ, (k === 'light' ? FL : FW).replace('PLACE', `const int uPlace=${n};`));
   const none = gl.createVertexArray();
@@ -386,7 +404,7 @@ const Light = canvas => {
     return pts.length;
   }
 
-  function viewOf(w, h) { const a = w / h, v = a >= 1 ? 1.5 : Math.max(1.5, .92 / a); return [v * a, v]; }
+  function viewOf(w, h) { const a = w / h, v = a >= 1 ? 1.5 : Math.max(1.5, .82 / a); return [v * a, v]; }
 
   // scene: {species, seed, frac, place, T, wind, birds, sources:[{col,d,el,rad,lit,dim}], amb, bou, exp, cup, fade}
   function draw(sc, opt = {}) {
@@ -422,11 +440,15 @@ const Light = canvas => {
     gl.uniform2f(C.uRes, w, h); const px = Math.max(1, h / 900); gl.uniform2f(C.uPx, px / w, px / h); gl.uniform2f(C.uDir, ...dir);
     gl.uniform3f(C.uAmb, ...sc.amb); gl.uniform3f(C.uBou, ...sc.bou); gl.uniform1f(C.uExp, sc.exp); gl.uniform1f(C.uSeed, opt.seed ?? (sc.T * 7.3 % 10)); gl.uniform1f(C.uBW, opt.bw ? 1 : 0); gl.uniform1f(C.uBump, [4.2, 4.6, 3.4, 2.2, 4.2, 3.4, 3.6, 3.8, 3.6, 4.4, 2.4, 4.0][sc.place]); gl.uniform1f(C.uFade, sc.fade ?? 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (!opt.bw && sc.dust !== 0) {
+      const M = P.mote; gl.useProgram(M.p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.uniform1i(M.u.uL, 0); gl.uniform1f(M.u.uT, sc.T); gl.uniform1f(M.u.uW, sc.wind); gl.uniform1f(M.u.uPx, px * 1.5); gl.uniform1f(M.u.uK, (sc.dust ?? 1) * (sc.fade ?? 1) * .85); gl.uniform2f(M.u.uDir, ...dir); gl.uniform2f(M.u.uRes, w, h);
+      gl.drawArrays(gl.POINTS, 0, w > h ? 150 : 95); gl.disable(gl.BLEND);
+    }
     if (!opt.name) return;
     const px8 = new Uint8ClampedArray(w * h * 4), row = w * 4; gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(px8.buffer));
     const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), im = x.createImageData(w, h);
     for (let y = 0; y < h; y++) im.data.set(px8.subarray((h - 1 - y) * row, (h - y) * row), y * row);
     x.putImageData(im, 0, 0); return c;
   }
-  return { draw, gl, occF };
+  return { draw, gl, occF, viewOf };
 };
