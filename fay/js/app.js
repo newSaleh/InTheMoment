@@ -36,20 +36,26 @@
   if (!R) { $('idef').textContent = 'هذا المتصفّح لا يدعم WebGL 2، والجدار يحتاج إليه. افتحها من متصفّح أحدث.'; document.querySelector('#intro small').hidden = true; dead = true; }
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); dead = true; });
   cv.addEventListener('webglcontextrestored', () => { try { R = Light(cv); dead = false; fit(); } catch { } });
-  const small = Math.min(innerWidth, innerHeight) < 600; let scale = Math.min(devicePixelRatio || 1, small ? 2 : 1.5);
+  const small = Math.min(innerWidth, innerHeight) < 600; let scale = Math.min(devicePixelRatio || 1, small ? 1.7 : 1.3);
   const fit = () => { const w = Math.round(innerWidth * scale), h = Math.round(innerHeight * scale); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } };
   addEventListener('resize', fit); fit();
 
+  // Light on the battery: about 24 pictures a second, and after five minutes with no touch the wall falls asleep and
+  // is drawn once a minute, in silence. A session of sitting and the day in a minute keep it awake.
+  let touched = performance.now(), asleep = false;
+  for (const t of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(t, () => { touched = performance.now(); if (asleep) { asleep = false; lastWall = 0; if (loud) ctx?.resume(); } }, { passive: true });
   let fade = still ? 1 : 0, aim = 1, then = null, last = 0, slow = 0, info = null, shown = '', lastWall = 0;
   const cut = fn => { aim = 0; then = fn; };       // dip to dark, change the wall, and come back
   const covered = () => ['box', 'words', 'cities', 'view'].some(i => !$(i).classList.contains('off'));
   function frame(n) {
-    requestAnimationFrame(frame); if (dead) return;
-    const dt = n - last; if (dt < 30) return; last = n; const s = Math.min(dt, 100) / 1000;
+    if (!asleep && entered && n - touched > 3e5 && !sitting && !lapse) { asleep = true; ctx?.suspend(); }
+    asleep || document.hidden ? setTimeout(() => requestAnimationFrame(frame), 700) : requestAnimationFrame(frame); if (dead) return;
+    if (asleep && n - lastWall < 6e4) return;
+    const dt = n - last; if (dt < 39) return; last = n; const s = Math.min(dt, 100) / 1000;
     if (document.hidden) return;
-    if (dt < 400) { slow = slow * .95 + dt * .05; if (n > 6000 && slow > 58 && scale > .6) { scale *= .8; slow = 33; fit(); } }
+    if (dt < 400) { slow = slow * .95 + dt * .05; if (n > 6000 && slow > 70 && scale > .6) { scale *= .8; slow = 42; fit(); } }
     if (Math.abs(vel) > .5 && travel && !drag) { travel.ms += vel * s * 1000; vel *= Math.pow(.02, s); }
-    if (lapse && n - lapse.t0 > lapse.dur) { present(); show(); }
+    if (lapse && n - lapse.t0 > lapse.dur) { touched = n; present(); show(); }
     fade += Math.sign(aim - fade) * Math.min(Math.abs(aim - fade), s * (aim ? .55 : 2.6)); if (!aim && fade <= .001 && then) { then(); then = null; aim = 1; }
     if (covered() && n - lastWall < 900) return; lastWall = n;
     const sc = Scene.at(nowMs(), clock(), place, lapse?.day, travel || lapse ? null : weather()); info = sc.info; sc.fade = fade * fade * (3 - 2 * fade); R.draw(sc);
@@ -80,7 +86,7 @@
     const p = oud.play(MODE(sc.info.hour), t); next = t + p.dur + (p.close ? 9 : 2.6) + Math.random() * 3.5;
   }
   function click() { if (!ctx || ctx.state !== 'running') return; const b = ctx.createBuffer(1, ctx.sampleRate * .09, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) { const t = i / ctx.sampleRate; d[i] = (Math.random() * 2 - 1) * .28 * (Math.exp(-t * 420) + .7 * Math.exp(-Math.abs(t - .055) * 500)); } const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(); }
-  document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : loud && ctx.resume(); });
+  document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : loud && !asleep && ctx.resume(); });
   const setSound = () => { $('sound').setAttribute('aria-pressed', loud); $('sound').textContent = loud ? 'أسكِت العود' : 'أسمِعني العود'; };
   $('sound').onclick = () => { loud = !loud; store.set('sound', loud); setSound(); loud ? wake() : ctx?.suspend(); };
 
@@ -134,19 +140,19 @@
   // ---- the weather there now, from Open-Meteo. Without it the page makes up a mild one of its own
   const wx = {}; let wxOff = false;
   function weather() {
-    const k = place.id, w = wx[k], n = Date.now(); if (!wxOff && (!w || n - w.asked > 12e5)) {
+    const k = place.id, w = wx[k], n = Date.now(); if (!wxOff && (!w || n - w.asked > 36e5)) {
       wx[k] = { ...w, asked: n }; const stop = new AbortController(); setTimeout(() => stop.abort(), 9000);
       fetch(`https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lng}&current=cloud_cover,wind_speed_10m,precipitation&wind_speed_unit=ms`, { signal: stop.signal }).then(r => r.ok ? r.json() : Promise.reject(r.status))
         .then(j => { const c = j.current || {}; if (![c.cloud_cover, c.wind_speed_10m, c.precipitation].every(Number.isFinite)) return; wx[k] = { asked: n, got: n, c: c.cloud_cover / 100, w: c.wind_speed_10m, r: c.precipitation }; shown = ''; }).catch(() => { if (inClaude) wxOff = true; });
     }
-    return w?.got && n - w.got < 54e5 ? { c: w.c, w: w.w, r: w.r } : null;
+    return w?.got && n - w.got < 9e6 ? { c: w.c, w: w.w, r: w.r } : null;
   }
   const sky = () => { const w = wx[place.id]; if (!w?.got || travel || lapse) return ''; return w.r > .02 ? 'مطر' : w.c > .8 ? 'غائم' : w.c > .35 ? 'غيمٌ متفرّق' : 'صحو'; };
 
   // ---- ten minutes with nothing to do
   let lock = null; const awake = async on => { try { if (on) lock = await navigator.wakeLock?.request('screen'); else { await lock?.release(); lock = null; } } catch { } };
   function rise(done) {
-    clearTimeout(sitting); sitting = 0; awake(false); $('mini').classList.remove('off');
+    clearTimeout(sitting); sitting = 0; touched = performance.now(); awake(false); $('mini').classList.remove('off');
     if (ctx && ctx.state === 'running') { const t = ctx.currentTime; if (done) { oud.master.gain.cancelScheduledValues(t); oud.master.gain.setValueAtTime(2.3, t); oud.bell(MODE(info.hour), t + .1); next = t + 14; } else if (loud) { oud.master.gain.setTargetAtTime(2.3, t, 1); next = t + 4; } }
     hint(done ? 'تمّت العشر' : 'توقّفت الجلسة', done ? 7000 : 2600); if (!done) show();
   }
