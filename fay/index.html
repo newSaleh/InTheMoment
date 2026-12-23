@@ -85,7 +85,7 @@ h1,h2,h3,p{margin:0;font-weight:400}
   <div id="top"><div id="places" role="group" aria-label="المدينة"></div><div id="more"><button id="towns">المدن</button><button id="names">ما هذا الضوء؟</button></div></div>
   <div id="foot">
     <div><div id="big"><span id="hour"></span><time id="time"></time></div><div id="line"></div><div id="date"></div></div>
-    <div id="act"><div id="opts"><button id="sound" aria-pressed="true">الصوت</button><button id="lapse">يومٌ في دقيقة</button><button id="sit">اجلس ١٠ دقائق</button><button id="openbox">العلبة</button></div><button id="shot" aria-label="التقط ضوء اللحظة"></button></div>
+    <div id="act"><div id="opts"><button id="sound" aria-pressed="true">الصوت</button><button id="which">غيّر العود</button><button id="lapse">يومٌ في دقيقة</button><button id="sit">اجلس ١٠ دقائق</button><button id="openbox">العلبة</button></div><button id="shot" aria-label="التقط ضوء اللحظة"></button></div>
     <div id="day"><button id="now"></button><input id="scrub" type="range" min="0" max="1439" step="1" aria-label="ساعة اليوم"></div>
   </div>
 </div>
@@ -157,6 +157,25 @@ h1,h2,h3,p{margin:0;font-weight:400}
   <p style="margin-top:26px">لكلِّ مدينةٍ شمسُها وقمرها وساعتها، وتختار لها ما تحبّ من اثني عشر جدارًا. وفي الويدجت: اضغط عليه مطوّلًا، ثم Edit Widget، واختر المدينة.</p>
 </main></section>
 
+<style>
+#ouds .v{border-bottom:1px solid rgba(243,230,208,.22);padding:8px 0 14px}
+#ouds [data-voice]{display:block;width:100%;text-align:start;font:400 34px/1.6 Ruqaa,serif;color:var(--soft);padding:2px 0}
+#ouds [data-voice][aria-pressed=true]{color:var(--ink)}
+#ouds [data-voice][aria-pressed=true]::after{content:" ✓";font:400 24px/1 Markazi,serif}
+#ouds p{max-width:36em;font-size:21px;color:var(--soft)}
+#ouds a{color:var(--ink);text-underline-offset:4px}
+#ownpick{border:1px solid rgba(243,230,208,.4);border-radius:8px;padding:0 16px;margin-top:8px}
+#ownnote{font-size:19px;margin-top:6px}
+</style>
+<section id="ouds" class="sheet ui off" aria-label="العود"><header><h2>العود</h2><button data-close>أغلق</button></header><main>
+  <div class="v"><button data-voice="solo">على نهج منير بشير</button><p>نغمةٌ واحدة تهتزّ وتخفت، وصمتٌ طويل بعدها، ثم جملةٌ تتّسع شيئًا فشيئًا فوق وترٍ غليظ.</p></div>
+  <div class="v"><button data-voice="three">على نهج الثلاثي جبران</button><p>ثلاثة أعوادٍ تتحاور: لازمةٌ تتكرّر، يدخل عليها الثاني ثم الثالث ومعهما دفٌّ خفيف، ثم تشتدّ وتسكت.</p></div>
+  <div class="v"><button data-voice="taqsim">تقاسيم</button><p>العود الأوّل لهذه الصفحة: جُملٌ قصيرة كثيرة الحركة.</p></div>
+  <div class="v"><button data-voice="own">تسجيلٌ من جهازك</button><p>أيُّ ملفٍّ صوتيٍّ تملكه يصير صوتَ الجدار. يبقى في هذا المتصفّح وحده، ولا يُرفع إلى أيِّ مكان.</p><button id="ownpick">اختر ملفًّا</button><p id="ownnote" role="status"></p><input id="ownfile" type="file" accept="audio/*,.mp3,.m4a,.wav,.flac" hidden></div>
+  <div class="v"><button data-voice="air">الريح وحدها</button><p>بلا عود.</p></div>
+  <p style="margin-top:18px">النهجان الأوّلان دراسةٌ لأسلوبٍ لا تقليدٌ لعمل: ليس فيهما شيءٌ من تسجيلات أصحابهما ولا من ألحانهم. ومنير بشير نفسه يُسمع في <a href="https://music.apple.com/artist/157448145" target="_blank" rel="noopener">صفحته على <bdi>Apple Music</bdi></a>، والثلاثي جبران في <a href="https://letriojoubran.com" target="_blank" rel="noopener">موقعهم</a>.</p>
+</main></section>
+
 <section id="words" class="sheet ui off" aria-label="ما هذا الضوء؟"><header><h2>ما هذا الضوء؟</h2><button data-close>أغلق</button></header><main>
   <h3>ما هذه الصفحة؟</h3>
   <p>ساعةٌ من ضوء. ما على الجدار هو ضوء هذه الدقيقة في المدينة التي اخترتها: الشمس في موضعها الحقيقي الآن، أو القمر ليلًا. تنتقل البقعة على الجدار مع مرور اليوم وتميل ويتغيّر لونها، فتعرف الوقت بنظرة، وتحتها الساعة بالأرقام. إذا سحبت الجدار ذهبتَ إلى وقتٍ آخر، وزرّ «عُد إلى الآن» يرجعك.</p>
@@ -178,7 +197,7 @@ h1,h2,h3,p{margin:0;font-weight:400}
   <p>بقع الضوء المستديرة ليست رسمًا: كلُّ فُرجةٍ بين الأوراق تعمل كثقب كاميرا، فتطبع على الجدار صورةَ قرص الشمس. واليابانيون يسمّون هذا الضوء «كوموريبي»، وكان هيراياما في فيلم <bdi>Perfect Days</bdi> يصوّره كلَّ يومٍ في استراحة الغداء.</p>
   <p>والعود لا تسجيل فيه: أوتاره معادلات، وأرباع نغماته مضبوطة، ولا تبدأ جملةٌ منه في الغالب إلا إذا هبّت الريح. اختيار المقام لكلِّ ساعةٍ وبلدٍ اجتهادٌ لا تقليدٌ موروث.</p>
   <p>تعريفا الظلّ والفيء من مادة «ظلل»، والسمر من مادة «سمر»، في لسان العرب.</p>
-  <p>النسخة ١٣</p>
+  <p>النسخة ١٤</p>
 </main></section>
 
 <section id="view" class="sheet ui off" aria-label="الصورة"><div>

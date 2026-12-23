@@ -59,7 +59,7 @@
   const cut = fn => { aim = 0; then = fn; };       // dip to dark, change the wall, and come back
   const covered = () => ['box', 'words', 'cities', 'view'].some(i => !$(i).classList.contains('off'));
   function frame(n) {
-    if (!asleep && entered && n - touched > 3e5 && !sitting && !lapse) { asleep = true; ctx?.suspend(); }
+    if (!asleep && entered && n - touched > 3e5 && !sitting && !lapse) { asleep = true; if (voice !== 'own' || !own || own.paused) ctx?.suspend(); }
     asleep || document.hidden ? setTimeout(() => requestAnimationFrame(frame), 700) : requestAnimationFrame(frame); if (dead) return;
     if (asleep && n - lastWall < 6e4) return;
     const dt = n - last; if (dt < 39) return; last = n; const s = Math.min(dt, 100) / 1000;
@@ -102,6 +102,7 @@
 
   // ---- sound
   let ctx = null, oud, air, loud = MAC && MAC.mode !== 'window' ? !!MAC.sound : store.get('oud', true), next = 0, started = 0;
+  let voice = store.get('voice', 'solo'), own = null, ownGain = null, ownName = store.get('ownname', ''), flow = false;   // solo, three, taqsim, own (a recording kept on this device) or air
   const MODE = i => MAQAM[Scene.WALLS[place.wall].maqam?.[Math.floor(i / 6)] || (i < 4 ? 'rast' : i < 6 ? 'nahawand' : i < 9 ? 'bayati' : i < 12 ? 'hijaz' : i < 15 ? 'kurd' : i < 20 ? 'nahawand' : 'saba')];
   // on an iPhone the page's sound would obey the silent switch: "playback" says that it is meant to be heard
   const session = on => { try { if (navigator.audioSession) navigator.audioSession.type = on ? 'playback' : 'auto'; } catch { } };
@@ -110,24 +111,55 @@
     const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
     ctx = new A(); const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 3; lim.connect(ctx.destination);
     oud = Oud(ctx, lim); air = Air(ctx, lim); for (const [g, v] of [[oud.master.gain, 2.3], [air.master.gain, .55]]) { g.setValueAtTime(0, ctx.currentTime); g.linearRampToValueAtTime(v, ctx.currentTime + 2.5); }
-    next = started = ctx.currentTime + .7;
+    next = started = ctx.currentTime + .7; if (voice === 'own') ownLoad();
   }
   function music(sc) {
     if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime; air.set(sc.wind, !sc.info.up);
-    if (t < next) return; if (sc.wind < .42 && t < next + 7 && t > started + 3) return; // wait for the wind
-    const p = oud.play(MODE(sc.info.hour), t); next = t + p.dur + (p.close ? 9 : 2.6) + Math.random() * 3.5;
+    ownSync(); if (voice === 'own' || voice === 'air') return;
+    if (t < next - (flow ? .30 : 0)) return; if (!flow && sc.wind < .42 && t < next + 7 && t > started + 3) return; // wait for the wind
+    const at = flow ? Math.max(next, t + .02) : t, p = oud.play(MODE(sc.info.hour), at, ['solo', 'three'].includes(voice) ? voice : 'taqsim'); next = at + p.dur + p.gap; flow = !!p.flow;   // a piece in measure goes on without waiting
   }
+  // a recording of one's own: it is kept in this browser's store and is never sent anywhere
+  const vault = (mode, act) => new Promise((ok, no) => {
+    const q = indexedDB.open(KEY + 'sound', 1); q.onupgradeneeded = () => q.result.createObjectStore('f'); q.onerror = () => no(q.error);
+    q.onsuccess = () => { try { const t = q.result.transaction('f', mode), r = act(t.objectStore('f')); t.oncomplete = () => { ok(r.result); q.result.close(); }; t.onerror = t.onabort = () => no(t.error); } catch (e) { q.result.close(); no(e); } };
+  });
+  let ownFile = null, ownAsked = null;
+  const ownDrop = () => { if (own) { own.pause(); URL.revokeObjectURL(own.src); ownGain.disconnect(); own = null; } };
+  const ownLoad = async () => {
+    if (!ownFile) { ownAsked ??= vault('readonly', s => s.get('own')).then(r => r && new Blob([r.data], { type: r.type }), () => null); const kept = await ownAsked; ownFile ??= kept; }
+    if (!ownFile || !ctx || own) return;
+    own = new Audio(); own.src = URL.createObjectURL(ownFile); own.onended = () => { own.currentTime = 0; asleep ? ctx.suspend() : own.play().catch(() => { }); };
+    own.onerror = () => { if (voice === 'own') $('ownnote').textContent = 'لم يستطع المتصفّح تشغيل هذا الملف. جرّب صيغة mp3 أو m4a.'; };
+    ownGain = ctx.createGain(); ownGain.gain.value = 0; ctx.createMediaElementSource(own).connect(ownGain); ownGain.connect(ctx.destination);
+  };
+  const ownOff = () => { if (own && !own.paused) { ownGain.gain.setTargetAtTime(0, ctx.currentTime, .12); own.pause(); } };
+  const ownSync = () => { if (!own) return; const on = voice === 'own' && loud && entered && !sitting; if (on && own.paused && !own.error && !own.asking) { own.asking = true; own.play().then(() => ownGain.gain.setTargetAtTime(.9, ctx.currentTime, .9)).catch(() => { }).finally(() => { own.asking = false; }); } else if (!on) ownOff(); };
   function click() { if (!ctx || ctx.state !== 'running') return; const b = ctx.createBuffer(1, ctx.sampleRate * .09, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) { const t = i / ctx.sampleRate; d[i] = (Math.random() * 2 - 1) * .28 * (Math.exp(-t * 420) + .7 * Math.exp(-Math.abs(t - .055) * 500)); } const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(); }
-  document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : loud && !asleep && ctx.resume(); });
+  document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? (ownOff(), ctx.suspend()) : loud && !asleep && ctx.resume(); });
   const setSound = () => { $('sound').setAttribute('aria-pressed', loud); $('sound').textContent = loud ? 'أسكِت العود' : 'أسمِعني العود'; };
-  $('sound').onclick = () => { loud = !loud; store.set('oud', loud); setSound(); if (loud) wake(); else { ctx?.suspend(); session(false); } };
+  $('sound').onclick = () => { loud = !loud; store.set('oud', loud); setSound(); if (loud) wake(); else { ownOff(); ctx?.suspend(); session(false); } };
   // a browser lets sound start only by a touch: any touch wakes it, also after a call or another app took it away
+  const voices = () => { for (const b of document.querySelectorAll('[data-voice]')) b.setAttribute('aria-pressed', b.dataset.voice === voice); $('ownnote').textContent = ownName ? `الملف: ${ownName}` : ''; $('ownpick').textContent = ownName ? 'اختر ملفًّا آخر' : 'اختر ملفًّا'; };
+  const setVoice = v => {
+    if (v === 'own' && !ownName) { $('ownfile').click(); return; }
+    const was = voice; voice = v; store.set('voice', v); voices(); if (!loud) { loud = true; store.set('oud', true); setSound(); } wake();
+    if (ctx && was !== v) { oud.hush(); if (v !== 'own') ownOff(); next = started = ctx.currentTime + .8; flow = false; } if (v === 'own') ownLoad();
+  };
+  $('which').onclick = () => { voices(); open('ouds'); };
+  document.querySelectorAll('[data-voice]').forEach(b => { b.onclick = () => setVoice(b.dataset.voice); });
+  $('ownpick').onclick = () => $('ownfile').click();
+  $('ownfile').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return; ownDrop(); ownFile = f; ownName = f.name.slice(0, 80); store.set('ownname', ownName); setVoice('own'); voices();
+    try { const data = await f.arrayBuffer(); await vault('readwrite', s => s.put({ type: f.type || 'audio/mpeg', data }, 'own')); }
+    catch { $('ownnote').textContent = `الملف: ${ownName}. يُسمع الآن، لكن المتصفّح لم يستطع حفظه للمرة القادمة.`; store.set('ownname', ''); }
+  };
   for (const t of ['touchend', 'click', 'keyup']) addEventListener(t, () => { if (entered && loud && ctx && ctx.state !== 'running' && !document.hidden) ctx.resume(); }, { passive: true });
 
   // ---- showing and hiding the words on the wall
   let entered = false, sitting = 0, hideT = 0, hintT = 0;
   const show = () => { if (!entered || sitting || QUIET) return; $('hud').classList.remove('off'); clearTimeout(hideT); hideT = setTimeout(() => { if ($('hud').contains(document.activeElement) && document.activeElement.matches(':focus-visible')) return show(); $('hud').classList.add('off'); }, 9000); };
-  const hint = (t, ms = 4200) => { $('hint').textContent = t; $('hint').classList.remove('off'); clearTimeout(hintT); hintT = setTimeout(() => $('hint').classList.add('off'), ms); };
+  const hint = (t, ms = 4200) => { $('hint').textContent = t; $('hint').style.bottom = Math.round(Math.max(90, innerHeight - $('foot').getBoundingClientRect().top + 14)) + 'px'; /* never over the clock */ $('hint').classList.remove('off'); clearTimeout(hintT); hintT = setTimeout(() => $('hint').classList.add('off'), ms); };
   function enter() { entered = true; $('mini').classList.remove('off'); $('intro').classList.add('off'); wake(); setTimeout(() => { show(); if (!store.get('told')) { hint('هذا ضوء اللحظة. اسحب الجدار يمينًا أو يسارًا لترى وقتًا آخر', 7000); store.set('told', 1); } if (SET) setTimeout(() => hint(Scene.WALLS[place.wall].about, 8000), store.get('seen') ? 600 : 7800); store.set('seen', 1); }, 1800); }
 
   // ---- the hand moves the sun
@@ -198,7 +230,7 @@
 
   // ---- sheets
   let ret = null; const open = id => { ret = document.activeElement; $(id).classList.remove('off'); $(id).scrollTop = 0; clearTimeout(hideT); $('hud').classList.add('off'); }, close = id => { $(id).classList.add('off'); ret?.focus?.({ preventScroll: true }); };
-  const closeTop = () => { for (const i of ['view', 'words', 'cities', 'box']) if (!$(i).classList.contains('off')) { i === 'view' ? shut() : close(i); return; } };
+  const closeTop = () => { for (const i of ['view', 'words', 'cities', 'ouds', 'box']) if (!$(i).classList.contains('off')) { i === 'view' ? shut() : close(i); return; } };
   document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { close(b.closest('.sheet').id); show(); });
 
   $('names').onclick = () => {
