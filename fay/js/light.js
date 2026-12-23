@@ -51,13 +51,13 @@ const Light = canvas => {
   const FL = `#version 300 es
   precision highp float; precision highp int; out vec4 o;
   uniform sampler2D uOcc; uniform vec3 uS[48]; uniform int uN,uPlace; uniform vec2 uRes,uView,uC; uniform vec3 uM;
-  uniform vec4 uRad; uniform vec3 uOx,uLod,uCol; uniform float uOy,uT,uCup,uSoft;${noise}
+  uniform vec4 uRad; uniform vec2 uIds; uniform vec3 uOx,uLod,uCol; uniform float uOy,uT,uCup,uSoft;${noise}
   #define E uSoft
   float bx(vec2 p,vec2 h){vec2 d=abs(p)-h;return max(d.x,d.y);}
   float op(float d){return smoothstep(E,-E,d);}          // 1 where open
   float tri(vec2 p,float r){p.x=abs(p.x);return max(p.x*.866+p.y*.5,-p.y)-r*.5;}
   vec3 win(vec2 q){
-    float sp=1.78,id=clamp(floor(q.x/sp+.5),-1.,1.); q.x-=sp*id; vec3 c=vec3(0);
+    float sp=1.78,id=clamp(floor(q.x/sp+.5),uIds.x,uIds.y); q.x-=sp*id; vec3 c=vec3(0);
     if(uPlace==0){                                        // Najd: clay openings, a row of triangles above
       float a=op(bx(q-vec2(0,-.36),vec2(.54,.70)));
       a*=1.-op(abs(q.x)-.022); a*=1.-op(abs(q.y+.13)-.018); a*=1.-op(abs(q.y+.66)-.014);
@@ -271,7 +271,7 @@ const Light = canvas => {
   // scene: {species, seed, frac, place, T, wind, birds, sources:[{col,d,el,rad,lit,dim}], amb, bou, exp, cup, fade}
   function draw(sc, opt = {}) {
     const w = opt.w || canvas.width, h = opt.h || canvas.height, q = opt.q || .5;
-    const s = target(opt.name || 'main', w, h, Math.round(w * q), Math.round(h * q), !!opt.name), view = viewOf(w, h);
+    const s = target(opt.name || 'main', w, h, Math.round(w * q), Math.round(h * q), !!opt.name), fr = opt.frame, view = fr ? [fr.v * w / h, fr.v] : viewOf(w, h);
     grow(sc.species, sc.seed, sc.frac); occlude(sc.T, sc.wind, sc.birds);
     gl.bindVertexArray(none); gl.disable(gl.BLEND);
     if (s.wallFor !== sc.place) {
@@ -281,13 +281,13 @@ const Light = canvas => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, s.lf); gl.viewport(0, 0, s.lw, s.lh); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
     const L = P.light.u; gl.useProgram(P.light.p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, occ); gl.uniform1i(L.uOcc, 0);
-    gl.uniform2f(L.uRes, s.lw, s.lh); gl.uniform2f(L.uView, ...view); gl.uniform1i(L.uPlace, sc.place); gl.uniform1f(L.uT, sc.T); gl.uniform1f(L.uCup, sc.cup);
+    gl.uniform2f(L.uRes, s.lw, s.lh); gl.uniform2f(L.uIds, ...(fr ? fr.ids : [-1, 1])); gl.uniform2f(L.uView, ...view); gl.uniform1i(L.uPlace, sc.place); gl.uniform1f(L.uT, sc.T); gl.uniform1f(L.uCup, sc.cup);
     let dir = [0, 0];
     for (const o of sc.sources) {
       const n = disc(o.lit, o.dim ?? 1); if (!n) continue;
       const e = Math.sin(Math.max(0, o.el) * Math.PI / 180), k = o.rad;
       gl.uniform3fv(L.uS, arr); gl.uniform1i(L.uN, n);
-      gl.uniform2f(L.uC, o.d * Math.min(.85, .40 * view[0]), .16 - .30 * e - .04);
+      gl.uniform2f(L.uC, fr ? fr.x + o.d * fr.slip : o.d * Math.min(.85, .40 * view[0]), .16 - .30 * e - .04 + (fr ? fr.y : 0));
       gl.uniform3f(L.uM, o.d * .44, 1 + .22 * o.d * o.d, .94 + .20 * e);
       const R = [.105 * k, .034 * k, .010 * k];
       gl.uniform4f(L.uRad, ...R, .014 * k); gl.uniform1f(L.uSoft, Math.max(.007, .006 * k));

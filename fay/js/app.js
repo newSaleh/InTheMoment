@@ -18,7 +18,7 @@
   const miladi = L => `${ar(L.d)} ${SHAM[L.m - 1]} (${GREG[L.m - 1]})`;
   const time = h => { const m = Math.floor(h * 60 + .001) % 1440, H = Math.floor(m / 60); return ar(`${H % 12 || 12}:${String(m % 60).padStart(2, '0')}`) + (H < 12 ? ' ص' : ' م'); };
   const timeAt = (ms, p) => time(Scene.parts(ms, p).h);
-  const photoDay = (ms, p) => Scene.parts(ms - 4 * HOUR, p).day; // a night that runs past midnight still belongs to its day
+  const photoDay = (ms, p) => Scene.parts(ms, p).day; // a day ends at midnight
 
   // ---- time: `base` is where we have travelled to, or null for the present
   let place = P.find(p => p.id === location.hash.slice(1)) || P.find(p => p.id === store.get('place')) || P[0], travel = null, lapse = null, vel = 0;
