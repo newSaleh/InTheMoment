@@ -2,11 +2,11 @@
 const Scene = (() => {
   // the walls: the trees that grow outside, how cloudy the place feels when no weather is known, and its own brightness
   const WALLS = [
-    { name: 'الرياض', trees: ['palm', 'sidr', 'talh'], cloud: .25 }, { name: 'حَراز', trees: ['coffee'], cloud: .5 }, { name: 'عمّان', trees: ['olive'], cloud: .5 },
-    { name: 'طوكيو', trees: ['maple'], cloud: .4, gain: 1.4 }, { name: 'نيويورك', trees: ['plane'], cloud: .45, gain: 1.25 }, { name: 'سياتل', trees: ['fir'], cloud: .8, gain: 1.15, wet: 1 },
-    { name: 'حائل', trees: ['athel', 'talh'], cloud: .25, gain: 1.25 }, { name: 'الحجاز', trees: ['neem', 'palm'], cloud: .3, gain: 1.15 },
-    { name: 'مصر', trees: ['gumm', 'palm'], cloud: .25, gain: 1.2 }, { name: 'الكويت', trees: ['sidr', 'palm'], cloud: .25, gain: 1.15 },
-    { name: 'المغرب', trees: ['naranj'], cloud: .4, gain: 1.3 }, { name: 'فلسطين', trees: ['olive', 'orange'], cloud: .45, gain: 1.1 }
+    { name: 'الرِّيَاض', trees: ['palm', 'sidr', 'talh'], cloud: .25 }, { name: 'حَرَاز', trees: ['coffee'], cloud: .5 }, { name: 'عَمَّان', trees: ['olive'], cloud: .5 },
+    { name: 'طُوكْيُو', trees: ['maple'], cloud: .4, gain: 1.4 }, { name: 'نِيُويُورْك', trees: ['plane'], cloud: .45, gain: 1.25 }, { name: 'سِيَاتِل', trees: ['fir'], cloud: .8, gain: 1.15, wet: 1 },
+    { name: 'حَائِل', trees: ['athel', 'talh'], cloud: .25, gain: 1.25 }, { name: 'الحِجَاز', trees: ['neem', 'palm'], cloud: .3, gain: 1.15 },
+    { name: 'مِصْر', trees: ['gumm', 'palm'], cloud: .25, gain: 1.2 }, { name: 'الكُوَيْت', trees: ['sidr', 'palm'], cloud: .25, gain: 1.15 },
+    { name: 'المَغْرِب', trees: ['naranj'], cloud: .4, gain: 1.3 }, { name: 'فِلَسْطِين', trees: ['olive', 'orange'], cloud: .45, gain: 1.1 }
   ];
   // what each wall takes from its country, and the maqams of its morning, afternoon, evening and late night
   const ABOUT = [
@@ -23,7 +23,7 @@ const Scene = (() => {
   WALLS.forEach((w, i) => { w.about = ABOUT[i][0]; w.maqam = ABOUT[i][1]?.split(' '); });
   const place = (id, wall) => { const c = CITIES.find(c => c[0] === id); return c && { id, name: c[1], en: c[2], lat: c[3], lng: c[4], tz: c[5], wall: WALLS[wall] ? wall : c[6] }; };
   const PLACES = ['riyadh', 'hail', 'haraz', 'amman', 'tokyo', 'newyork', 'seattle'].map(id => place(id));
-  const TREE = { palm: 'نخلة', sidr: 'سِدرة', talh: 'طَلْحة', coffee: 'غصنُ بُنّ', olive: 'زيتونة', maple: 'قَيقَب', plane: 'دُلْبة', fir: 'تَنُّوبة', athel: 'أَثْلة', neem: 'نِيمة', gumm: 'جُمَّيزة', naranj: 'نارنجة', orange: 'برتقالة' };
+  const TREE = { palm: 'نَخْلَة', sidr: 'سِدْرَة', talh: 'طَلْحَة', coffee: 'غُصْنُ بُنّ', olive: 'زَيْتُونَة', maple: 'قَيْقَب', plane: 'دُلْبَة', fir: 'تَنُّوبَة', athel: 'أَثْلَة', neem: 'نِيمَة', gumm: 'جُمَّيْزَة', naranj: 'نَارَنْجَة', orange: 'بُرْتُقَالَة' };
   const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
   const fmt = {}, parts = (ms, p) => {
     const f = fmt[p.id] ??= new Intl.DateTimeFormat('en-CA', { timeZone: p.tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -38,7 +38,7 @@ const Scene = (() => {
     for (let i = 0; i < n; i++) { const u = (f - 6 - i * .28) / 2.1; if (u < 0 || u > 1) continue; out.push({ x: dir * (u * 7 - 3.5), y: -.7 + 1.3 * n1(k * 2.2) + .55 * u + .18 * n1(i * 7.7 + k), s: .19, f: Math.sin(f * 21 + i * 2) * .55 }); }
     return out;
   }
-  const HOURS = ['الشروق', 'البكور', 'الغدوة', 'الضحى', 'الهاجرة', 'الظهيرة', 'الرواح', 'العصر', 'القصر', 'الأصيل', 'العشي', 'الغروب', 'الشفق', 'الغسق', 'العتمة', 'السدفة', 'الفحمة', 'الزلة', 'الزلفة', 'البهرة', 'السحر', 'الفجر', 'الصبح', 'الصباح'];
+  const HOURS = ['الشُّرُوق', 'البُكُور', 'الغُدْوَة', 'الضُّحَى', 'الهَاجِرَة', 'الظَّهِيرَة', 'الرَّوَاح', 'العَصْر', 'القَصْر', 'الأَصِيل', 'العَشِيّ', 'الغُرُوب', 'الشَّفَق', 'الغَسَق', 'العَتَمَة', 'السُّدْفَة', 'الفَحْمَة', 'الزُّلَّة', 'الزُّلْفَة', 'البُهْرَة', 'السَّحَر', 'الفَجْر', 'الصُّبْح', 'الصَّبَاح'];
 
   // wx: the weather that a station reports, if we have it: {c: cloud 0..1, w: wind m/s, r: rain mm in the hour}
   function at(ms, t, p, fixed, wx) {

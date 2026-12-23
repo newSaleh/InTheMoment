@@ -5,7 +5,7 @@
   const MAC = window.FAYMAC, QUIET = MAC?.mode === 'idle' || MAC?.mode === 'sit', tell = m => { try { window.webkit.messageHandlers.fay.postMessage(m); } catch { } };
   const SET = window.FAY, KEY = SET ? SET.key : 'fay.';   // a page made of a few chosen places keeps its own box
   const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(KEY + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch { } } };
-  const at = (id, wall) => Scene.place(id, wall), SHAM = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
+  const at = (id, wall) => Scene.place(id, wall), SHAM = ['كَانُون الثَّانِي', 'شُبَاط', 'آذَار', 'نَيْسَان', 'أَيَّار', 'حَزِيرَان', 'تَمُّوز', 'آب', 'أَيْلُول', 'تِشْرِين الأَوَّل', 'تِشْرِين الثَّانِي', 'كَانُون الأَوَّل'];
   const HUMAYD = ['فلا الظلُّ من بردِ الضحى تستطيعُهُ', 'ولا الفَيءُ من بردِ العشيِّ تذوقُ', 'حُميد بن ثور الهلاليّ'];
   const WORDS = {
     'ظل': ['ظِلّ', 'ظلُّ أوّل النهار، من الشروق إلى الزوال.', HUMAYD],
@@ -13,7 +13,7 @@
     'سمر': ['سَمَر', 'ظلُّ القمر؛ ثم صار اسمًا لحديث الليل، لأنهم كانوا يتحدّثون فيه.', ['كأنْ لم يكن بين الحَجونِ إلى الصفا', 'أنيسٌ، ولم يسمُر بمكّةَ سامرُ', 'عمرو بن الحارث بن مُضاض الجُرهُميّ']],
     'شفق': ['شَفَق', 'حُمرة الأفق بعد الغروب؛ ضوءٌ لا ظلَّ له.', ['والشمسُ في شفقٍ يسيلُ نُضارُه', 'فوق العقيقِ على ذُرًى سوداءِ', 'خليل مطران، من قصيدة «المساء»']],
     'غبش': ['غَبَش', 'بقيّة الليل يخالطها أوّل الضوء.', ['وقد أغتدي والطيرُ في وُكُناتِها', 'بمُنجردٍ قَيدِ الأوابدِ هيكلِ', 'امرؤ القيس، من المعلّقة']],
-    'سراج': ['سِراج', 'لا قمرَ في الأفق؛ هذا مصباحٌ في الشارع.', ['لعمري لقد لاحت عيونٌ كثيرةٌ', 'إلى ضوءِ نارٍ في يَفاعٍ تُحرَّقُ', 'الأعشى']]
+    'سراج': ['سِرَاج', 'لا قمرَ في الأفق؛ هذا مصباحٌ في الشارع.', ['لعمري لقد لاحت عيونٌ كثيرةٌ', 'إلى ضوءِ نارٍ في يَفاعٍ تُحرَّقُ', 'الأعشى']]
   };
   // a line for every one of the 24 named hours, written for this page
   const SAY = ['أوّلُ الضوء لا يطرق الباب، يجده مفتوحًا.', 'من بكّر رأى الشارع قبل أن يلبس وجهه.', 'الظلالُ طويلة، كأنّ الأشياء نهضت قبلنا.', 'الضوء الآن يقول كلَّ شيءٍ بصوتٍ واضح.', 'كلُّ شيءٍ يقف في ظلّه ولا يبرحه.', 'أقصرُ ما يكون الظلّ، وأقربُ ما يكون من صاحبه.',
@@ -22,9 +22,12 @@
     'ما بقي من الليل صار أقلَّ ممّا مضى.', 'وسطُ الليل: لا يُطلب منك فيه شيء.', 'ساعةٌ رقيقة، لو رفعتَ صوتك لانكسرت.', 'خيطٌ في الشرق، ومنه يُنسج النهار.', 'تعود للأشياء ألوانُها، واحدًا بعد واحد.', 'نافذةٌ تُفتح، فيدخل اليوم بلا موعد.'];
   const ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
   const el = (tag, txt, cls) => { const e = document.createElement(tag); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; };
-  const hijri = (ms, p) => { try { return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-arab', { timeZone: p.tz, day: 'numeric', month: 'long' }).format(ms); } catch { return ''; } };
-  const week = (ms, p) => new Intl.DateTimeFormat('ar', { timeZone: p.tz, weekday: 'long' }).format(ms);
-  const GREG = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  // the system gives these names bare: here they get their vowels
+  const VOWELS = ['مُحَرَّم', 'صَفَر', 'رَبِيع الأَوَّل', 'رَبِيع الآخِر', 'رَبِيع الثَّانِي', 'جُمَادَى الأُولَى', 'جُمَادَى الآخِرَة', 'رَجَب', 'شَعْبَان', 'رَمَضَان', 'شَوَّال', 'ذُو القَعْدَة', 'ذُو الحِجَّة', 'السَّبْت', 'الأَحَد', 'الاثْنَيْن', 'الثُّلَاثَاء', 'الأَرْبِعَاء', 'الخَمِيس', 'الجُمُعَة'];
+  const vowel = s => { for (const v of VOWELS) { const bare = v.replace(/[\u064b-\u0652]/g, ''); if (s.includes(bare)) return s.replace(bare, v); } return s; };
+  const hijri = (ms, p) => { try { return vowel(new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-arab', { timeZone: p.tz, day: 'numeric', month: 'long' }).format(ms).replace('الثانية', 'الآخرة')); } catch { return ''; } };
+  const week = (ms, p) => vowel(new Intl.DateTimeFormat('ar', { timeZone: p.tz, weekday: 'long' }).format(ms));
+  const GREG = ['يَنَايِر', 'فَبْرَايِر', 'مَارِس', 'أَبْرِيل', 'مَايُو', 'يُونِيُو', 'يُولِيُو', 'أَغُسْطُس', 'سِبْتَمْبِر', 'أُكْتُوبَر', 'نُوفَمْبِر', 'دِيسَمْبِر'];
   const miladi = L => `${ar(L.d)} ${SHAM[L.m - 1]} (${GREG[L.m - 1]})`;
   const time = h => { const m = Math.floor(h * 60 + .001) % 1440, H = Math.floor(m / 60); return ar(`${H % 12 || 12}:${String(m % 60).padStart(2, '0')}`) + (H < 12 ? ' ص' : ' م'); };
   const timeAt = (ms, p) => time(Scene.parts(ms, p).h);
@@ -223,7 +226,7 @@
     }
     return w?.got && n - w.got < 9e6 ? { c: w.c, w: w.w, r: w.r } : null;
   }
-  const sky = () => { const w = wx[place.id]; if (!w?.got || travel || lapse) return ''; return w.r > .02 ? 'مطر' : w.c > .8 ? 'غائم' : w.c > .35 ? 'غيمٌ متفرّق' : 'صحو'; };
+  const sky = () => { const w = wx[place.id]; if (!w?.got || travel || lapse) return ''; return w.r > .02 ? 'مَطَر' : w.c > .8 ? 'غَائِم' : w.c > .35 ? 'غَيْمٌ مُتَفَرِّق' : 'صَحْو'; };
 
   // ---- ten minutes with nothing to do
   let lock = null; const awake = async on => { try { if (on) lock = await navigator.wakeLock?.request('screen'); else { await lock?.release(); lock = null; } } catch { } };
