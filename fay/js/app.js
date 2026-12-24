@@ -43,6 +43,10 @@
     const was = { mecca: 0, medina: 0, jeddah: 0, taif: 0, cairo: 0, alexandria: 2, aswan: 0, 'kuwait-city': 0, rabat: 2, fes: 1, marrakesh: 0, jerusalem: 2 };
     for (const c of mine) if (was[c.id] === c.wall) c.wall = at(c.id).wall; store.set('cities', mine); store.set('walls12', 1);
   }
+  if (!SET && !store.get('walls27')) { // then every Arab country had its own: again only where nobody had chosen another
+    const was = {'dubai': 0, 'abu-dhabi': 0, 'doha': 0, 'manama': 0, 'muscat': 0, 'salalah': 0, 'damascus': 2, 'aleppo': 2, 'beirut': 2, 'baghdad': 0, 'basrah': 0, 'erbil': 2, 'khartoum': 0, 'tunis': 2, 'algiers': 2, 'tripoli': 2};
+    for (const c of mine) if (was[c.id] === c.wall) c.wall = at(c.id).wall; store.set('cities', mine); store.set('walls27', 1);
+  }
   const known = id => at(id, mine.find(c => c.id === id)?.wall);
   let place = (SET && !mine.some(c => c.id === location.hash.slice(1)) ? null : known(location.hash.slice(1))) || known(store.get('place')) || known(mine[0].id), travel = null, lapse = null, vel = 0;
   const clock = () => still ? 1234 : Date.now() / 1000 % 864000;
@@ -202,6 +206,9 @@
 
   // ---- cities
   const plain = x => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u064b-\u065f\u0670'’]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/^ال/, '').trim();
+  // a city is found by its country too: the Arab cities stand first in the list
+  const ARAB = CITIES.findIndex(c => c[0] === 'istanbul'), LAND = { 'Asia/Riyadh': 'السُّعُودِيَّة', 'Asia/Aden': 'اليَمَن', 'Asia/Amman': 'الأُرْدُنّ' };
+  const land = (c, k) => k > ARAB - 1 || c[6] > 2 && c[6] < 6 ? '' : plain(LAND[c[5]] || Scene.WALLS[c[6]].name);
   const hourNow = p => { const n = Date.now(), s = Astro.span(n, p); return Scene.HOURS[(s.up ? 0 : 12) + Math.min(11, Math.max(0, Math.floor((n - s.a) / (s.b - s.a) * 12)))]; };
   const saveMine = () => { store.set('cities', mine); places(); towns(); };
   function towns() {
@@ -211,7 +218,7 @@
       s.onchange = () => { mine[i] = { id: c.id, wall: +s.value }; if (place.id === c.id) { const q = known(c.id); cut(() => { place = q; places(); mark(); }); } saveMine(); };
       x.hidden = mine.length < 2; x.setAttribute('aria-label', `أزِل ${p.name}`); x.onclick = () => { mine.splice(i, 1); if (place.id === c.id) move(known(mine[0].id)); saveMine(); }; d.append(b, s, x); return d;
     }));
-    const q = plain($('find').value), have = new Set(mine.map(c => c.id)), hits = CITIES.filter(c => !have.has(c[0]) && (!q || plain(c[1]).includes(q) || plain(c[2]).includes(q))).slice(0, q ? 24 : 12);
+    const q = plain($('find').value), have = new Set(mine.map(c => c.id)), hits = CITIES.filter((c, k) => !have.has(c[0]) && (!q || land(c, k).startsWith(q) || plain(c[1]).includes(q) || plain(c[2]).includes(q))).slice(0, q ? 24 : 12);
     $('found').replaceChildren(...(hits.length ? hits.map(c => { const b = el('button', c[1]); b.id = 'add-' + c[0]; b.onclick = () => { mine.push({ id: c[0], wall: c[6] }); $('find').value = ''; saveMine(); }; return b; }) : [el('p', 'ليست في القائمة. جرّب مدينةً قريبة منها.')]));
   }
   $('towns').onclick = () => { towns(); open('cities'); }; $('find').addEventListener('input', towns);

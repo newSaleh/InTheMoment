@@ -58,6 +58,7 @@ const Light = canvas => {
   float tri(vec2 p,float r){p.x=abs(p.x);return max(p.x*.866+p.y*.5,-p.y)-r*.5;}
   vec3 win(vec2 q){
     float sp=1.78,id=clamp(floor(q.x/sp+.5),uIds.x,uIds.y); q.x-=sp*id; vec3 c=vec3(0);
+    //<<
     if(uPlace==0){                                        // Najd: clay openings, a row of triangles above
       float a=op(bx(q-vec2(0,-.36),vec2(.54,.70)));
       a*=1.-op(abs(q.x)-.022); a*=1.-op(abs(q.y+.13)-.018); a*=1.-op(abs(q.y+.66)-.014);
@@ -143,6 +144,7 @@ const Light = canvas => {
       float k=q.x/.145; a*=1.-op(abs(fract(k)-.5)*.145-.019);
       a*=1.-op(abs(abs(q.y+.05)-.52)-.022); c=vec3(a);
     }
+    //>>
     if(uCup>.0&&id==0.){                                  // a cup on the sill, before three o'clock
       float sill=uPlace==0?-1.06:uPlace==4?-1.04:uPlace==5?-.96:uPlace==6?-1.08:uPlace==7?-1.04:uPlace==8?-1.02:uPlace==9?-1.04:uPlace==10?-1.08:uPlace==11?-1.08:uPlace==1?-1.08:uPlace==2?-1.14:-1.03;
       vec2 p=q-vec2(uPlace==2?.36:uPlace==11?.02:uPlace==8?.0:.30,sill); float w=.088+.05*p.y+.06*p.y*p.y*3.;
@@ -203,18 +205,20 @@ const Light = canvas => {
       s+=w*t*uS[i].z;
     }
     float gl=vn(q*vec2(5.2,2.6)+3.)*.6+vn(q*vec2(17.,6.5)+9.)*.4; s*=.80+.40*gl;   // old glass is never quite flat, and draws threads of light
-    if(uPlace==1||uPlace==2||uPlace==4||uPlace==5||uPlace==9||uPlace==10){ vec2 w=q*vec2(2.3,1.5)+vec2(vn(q*vec2(2.1,1.3)+4.),vn(q*vec2(1.7,2.2)+11.))*1.6; float n=1.-abs(2.*vn(w)-1.),n2=1.-abs(2.*vn(w*2.3+5.)-1.); s*=.90+.42*pow(n,7.)+.20*pow(n2,8.); }
+    if(uPlace==1||uPlace==2||uPlace==4||uPlace==5||uPlace==9||uPlace==10||uPlace==12||uPlace==13||uPlace==14||uPlace==18){ vec2 w=q*vec2(2.3,1.5)+vec2(vn(q*vec2(2.1,1.3)+4.),vn(q*vec2(1.7,2.2)+11.))*1.6; float n=1.-abs(2.*vn(w)-1.),n2=1.-abs(2.*vn(w*2.3+5.)-1.); s*=.90+.42*pow(n,7.)+.20*pow(n2,8.); }
     o=vec4(s*uCol,1);
   }`;
 
   // The wall itself, painted once per place and size: albedo in rgb, height in a.
   const FW = `#version 300 es
   precision highp float; out vec4 o; uniform vec2 uRes,uView; PLACE ${noise}
+  float tri(vec2 p,float r){p.x=abs(p.x);return max(p.x*.866+p.y*.5,-p.y)-r*.5;}
   float vor(vec2 p){vec2 i=floor(p),f=fract(p);float a=9.,b=9.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y);float d=length(g+h2(i+g)-f);if(d<a){b=a;a=d;}else b=min(b,d);}return b-a;}
   float flecks(vec2 p,float s){vec2 g=p*s,i=floor(g);float m=0.;vec2 r=h2(i);if(r.x<.20){float a=r.y*6.283;vec2 f=fract(g)-.5;f=mat2(cos(a),-sin(a),sin(a),cos(a))*f;m=smoothstep(.42,.30,abs(f.x))*smoothstep(.055,.02,abs(f.y+.12*f.x*f.x));}return m;}
   void main(){
     vec2 p=(gl_FragCoord.xy/uRes*2.-1.)*uView+20.; vec3 c; float h;
     float lo=fbm(p*.9),mi=fbm(p*4.+9.),hi=fbm(p*26.);float gr=vn(p*190.);
+    //<<
     if(uPlace==0){
       float w=fbm(p*2.+mi); h=.5*mi+.28*hi+.2*w+.05*gr;
       c=mix(vec3(.62,.42,.27),vec3(.80,.60,.42),lo*.7+w*.5-.1); c*=.84+.26*hi+.07*gr;
@@ -264,6 +268,7 @@ const Light = canvas => {
       h=.22*mi+.20*hi+.10*gr+.1*lo; c=mix(vec3(.55,.51,.38),vec3(.66,.61,.47),lo); c*=.93+.09*hi+.05*gr;
       float s=flecks(p,48.); c=mix(c,vec3(.36,.31,.21),.30*s);
     }
+    //>>
     o=vec4(sqrt(c),clamp(h,0.,1.));
   }`;
 
@@ -320,8 +325,141 @@ const Light = canvas => {
     return { p, u };
   }
   const P = { leaf: prog(VL, FB), wood: prog(VW, FB), bird: prog(VB, FB), comp: prog(VQ, FC), mote: prog(VM, FM) };
+  // Every Arab country has its window and its wall: 12 Iraq, 13 Syria, 14 Lebanon, 15 Oman, 16 Emirates, 17 Qatar, 18 Bahrain, 19 Sudan, 20 Libya, 21 Tunisia,
+  // 22 Algeria, 23 Mauritania, 24 Somalia, 25 Djibouti, 26 Comoros. Some walls share a material and differ in its colour.
+  const MORE = { light: [`                                 // Iraq: the shanashil, three tall sashes with coloured panes under a fretted eave
+      float k=clamp(floor(q.x/.47+.5),-1.,1.); vec2 t=q; t.x-=.47*k; float y=t.y-.52;
+      float d=y<0.?bx(t-vec2(0,-.265),vec2(.200,.785)):max(length(vec2(abs(t.x)+.11,y))-.31,-1.); float a=op(d);
+      a*=1.-op(abs(t.y+.06)-.026); a*=1.-op(abs(t.y+.56)-.014); vec3 g=vec3(1);
+      if(t.y<-.06)a*=1.-op(abs(t.x)-.011);
+      else{ const vec3 R=vec3(1.,.10,.05),B=vec3(.07,.22,1.),G=vec3(.06,.72,.26),A=vec3(1.,.60,.10);
+        vec2 u=vec2(t.x+t.y,t.x-t.y)/.200,i=floor(u),f=abs(fract(u)-.5); a*=op((max(f.x,f.y)-.455)*.200*.707); float m=mod(i.x+3.*i.y+40.*k+80.,5.); g=m<.5?A:m<1.5?B:m<2.5?R:m<3.5?G:vec3(1.,.93,.80); }
+      c=a*mix(g,vec3(1.,.95,.86),.10); if(abs(q.x)<.70)c+=vec3(op(length(vec2((fract(q.x/.140+.5)-.5)*.140,q.y-1.02))-.046)+op(tri(vec2((fract(q.x/.140)-.5)*.140,q.y-1.115),.055)));`,
+`                                 // Damascus: a grille with its knots, and over it an arch filled with threes and sixes
+      float a=op(bx(q-vec2(0,-.52),vec2(.53,.54))); vec2 f=(fract(q/vec2(.212,.216)+vec2(0.,.42))-.5)*vec2(.212,.216); a*=1.-op(min(length(f)-.030,min(abs(f.x),abs(f.y))-.0105));
+      vec2 p=q-vec2(0,.55); float r=length(vec2(p.x,max(p.y,0.))),in1=max(r-.47,-p.y-.36);
+      if(in1<.02){ float s=.235,w=9.; for(int j=0;j<3;j++){ float g=float(j)*1.0472; float v=dot(p,vec2(cos(g),sin(g)))/s+.5; w=min(w,abs(fract(v)-.5)*s); }
+        a+=op(max(in1,.0175-w)); vec2 z=vec2(abs(p.x),p.y); }
+      c=vec3(clamp(a,0.,1.));`,
+`                                 // Lebanon: the mandaloun, two pointed arches leaning on one thin column, and a flower of four petals
+      vec2 t=vec2(abs(q.x)-.292,q.y); float y=t.y-.36,hw=.246-.030*smoothstep(.05,.02,abs(y))-.022*smoothstep(-1.36,-1.40,y);
+      float d=y<0.?bx(t-vec2(0,-.36),vec2(hw,.74)):max(length(vec2(abs(t.x)+.14,y))-.386,-1.); float a=op(d); a*=1.-op(abs(t.y+.44)-.013); a*=1.-op(abs(t.x)-.0105);
+      vec2 p=abs(q-vec2(0,.98)); a+=op(min(min(length(p-vec2(.098,0))-.080,length(p-vec2(0,.098))-.080),max(p.x,p.y)-.055));
+      c=vec3(clamp(a,0.,1.));`,
+`                                 // Oman: turned spindles below, a fan of gypsum petals above
+      float a=op(bx(q-vec2(0,-.47),vec2(.56,.60))); float x=(fract(q.x/.160)-.5)*.160,b=.0125+.018*pow(abs(sin(q.y*19.)),6.)+.012*smoothstep(.10,.0,abs(abs(q.y+.47)-.30));
+      a*=1.-op(abs(x)-b); a*=1.-op(abs(q.y+.47)-.022);
+      vec2 p=q-vec2(0,.32); float r=length(p),th=atan(p.y,p.x);
+      if(p.y>-.03){ float n=9.,f=abs(fract(th/3.14159*n)-.5),sc=.60+.035*cos(th*18.); float d=max(r-sc,-p.y); d=max(d,.215-r+.05*f); d=max(d,(f-.5)*r*.349+.012+.055*smoothstep(.45,.62,r)*f*2.*0.); a+=op(d); a+=op(max(r-.150,-p.y)); }
+      c=vec3(clamp(a,0.,1.));`,
+`                                 // Emirates: gypsum pierced with circles that cross, over two barred leaves
+      float a=op(bx(vec2(abs(q.x)-.285,q.y+.54),vec2(.258,.52))); a*=1.-op(abs(fract(q.x/.129+.5)-.5)*.129-.0100); a*=1.-op(abs(q.y+.54)-.015);
+      vec2 p=q-vec2(0,.50); float in1=max(length(vec2(p.x,max(p.y,0.)))-.545,-p.y-.42);
+      if(in1<.02){ float s=.182; vec2 u=q/s,f=fract(u); float w=9.; for(int j=0;j<4;j++){ vec2 e=vec2(j%2,j/2); w=min(w,abs(length(f-e)-.7071)); } a+=op(max(in1,(.088-w)*s)); }
+      c=vec3(clamp(a,0.,1.));`,
+`                                 // Qatar: a panel of stars of eight points, and three slender openings
+      float k=clamp(floor(q.x/.43+.5),-1.,1.); vec2 t=q; t.x-=.43*k; float a=op(max(bx(t-vec2(0,-.60),vec2(.150,.48)),-1.)); a=max(a,op(max(length(vec2(t.x,t.y+.12))-.150,-t.y-.13))); a*=1.-op(abs(t.y+.62)-.013); a*=1.-op(abs(t.x)-.0095);
+      vec2 p=q-vec2(0,.62); float in1=bx(p,vec2(.585,.44));
+      if(in1<.02){ float s=.2925; vec2 f=abs(fract(p/s+.5)-.5)*s; float st=min(max(f.x,f.y),(f.x+f.y)*.7071)-.108; a+=op(max(in1,.0145-abs(st)))*(st<0.?1.:.92); a*=1.-op(max(abs(length(f)-.040)-.0095,st)); }
+      c=vec3(clamp(a,0.,1.));`,
+`                                 // Bahrain: half a circle of coloured glass, and two louvred leaves, one of them left open
+      float a=op(bx(q-vec2(0,-.40),vec2(.555,.66))); a*=1.-op(abs(q.x)-.026); a*=1.-op(abs(q.y+.40)-.026);
+      if(q.x>.026){ a*=1.-op(abs(q.x-.29)-.262*1.02+.0)*0.; a*=op((abs(fract((q.y+.1*q.x*0.)/.080)-.5)-.225)*.080); a*=op(abs(q.x-.291)-.235); }
+      c=vec3(a); vec2 p=q-vec2(0,.36); float r=length(p),th=atan(p.y,p.x);
+      if(p.y>-.03){ const vec3 R=vec3(1.,.08,.05),B=vec3(.06,.20,1.),G=vec3(.04,.70,.24),A=vec3(1.,.62,.08);
+        float n=7.,u=th/3.14159*n,k=floor(u),f=abs(fract(u)-.5); float d=max(max(r-.565,-p.y),(f-.5)*r*.449+.0125); float m=mod(k,4.); vec3 g=m<.5?R:m<1.5?A:m<2.5?B:G; if(r<.335)g=m<.5?A:m<1.5?G:m<2.5?R:B;
+        c+=g*op(max(max(d,.0125-abs(r-.335)),.155-r)); c+=A*op(max(r-.135,-p.y)); }`,
+`                                 // Sudan: mud bricks set apart in triangles, and a small square opening under them
+      float a=op(bx(q-vec2(0,-.72),vec2(.40,.34))); a*=1.-op(abs(q.x)-.020); a*=1.-op(abs(q.y+.72)-.014);
+      if(abs(q.x)<.70&&q.y>-.24&&q.y<1.02){ vec2 g=vec2(q.x/.232+.5,(q.y+.22)/.232),i=floor(g); vec2 f=(fract(g)-.5)*.232; if(mod(i.x+i.y,2.)>.5)f.y=-f.y; f.y+=.025; if(abs(i.x)<2.5+.1)a+=op(tri(f,.150)); }
+      c=vec3(clamp(a,0.,1.));`,
+`                                 // Ghadames: an arch, two slits, and small openings in the shape of what is painted beside them
+      float y=q.y+.10; float d=y<0.?bx(q-vec2(0,-.60),vec2(.300,.50)):length(vec2(q.x,y))-.300; float a=op(d); a*=1.-op(abs(q.x)-.014); a*=1.-op(abs(q.y+.42)-.014);
+      vec2 t=vec2(abs(q.x)-.56,q.y); a+=op(bx(t-vec2(0,-.56),vec2(.095,.44))); a+=op(tri(t-vec2(0,.10),.150));
+      vec2 z=q-vec2(0,.46); float k=clamp(floor(z.x/.33+.5),-2.,2.); z.x-=.33*k; if(abs(k)<1.5||z.y<0.||true)a+=op((abs(z.x)+abs(z.y)-.112)*.7071)*step(abs(k),2.);
+      z=q-vec2(0,.80); k=clamp(floor(z.x/.33),-1.,0.)+.5; z.x-=.33*k; a+=op(tri(z,.150)); a+=op(tri(q-vec2(0,1.08),.150));
+      c=vec3(clamp(a,0.,1.));`,
+`                                 // Tunisia: wrought iron in scrolls, painted blue, under a low horseshoe
+      vec2 p=q-vec2(0,.50); float a=op(bx(q-vec2(0,-.34),vec2(.53,.72))); float ar=max(length(p)-.585,-p.y-.13); a=max(a,op(ar)); a*=1.-op(abs(q.y-.36)-.026);
+      if(q.y<.36){ float x=(fract(q.x/.265)-.5)*.265; a*=1.-op(abs(x)-.0105); a*=1.-op(abs(fract((q.y+.70)/.70)-.5)*.70-.0130);
+        vec2 f=vec2(abs(x)-.066,(fract((q.y+.35)/.35)-.5)*.35); a*=1.-op(abs(length(f-vec2(0,.070))-.052)-.0082); a*=1.-op(abs(length(f+vec2(0,.070))-.052)-.0082); a*=1.-op(max(length(f-vec2(0,.070))-.017,-1.)); a*=1.-op(max(length(f+vec2(0,.070))-.017,-1.)); }
+      else{ float r=length(q-vec2(0,.36)),th=atan(q.y-.36,q.x),f=abs(fract(th/3.14159*9.)-.5); a*=op((f-.5)*r*.349+.0105); a*=1.-op(abs(r-.40)-.011); a*=1.-op(r-.105); }
+      c=vec3(clamp(a,0.,1.));`,
+`                                 // the M'zab: the wall is almost whole, and the light comes in pieces
+      vec2 s=vec2(.36,.385),g=q/s+vec2(.5,.27),i=floor(g); vec2 r=h2(i+vec2(id*5.+11.,23.)),r2=h2(i+vec2(id*9.+3.,41.)); vec2 f=(fract(g)-.5)*s-(r2-.5)*vec2(.10,.10); float a=0.;
+      if(abs(i.x)<2.5&&abs(i.y)<3.5&&r.x<.74){ vec2 h=vec2(.062+.062*r.y,.070+.085*fract(r.y*7.3)); float d=bx(f,h); if(r2.x>.62)d=f.y>h.y-h.x?length(vec2(f.x,f.y-h.y+h.x))-h.x:d; if(r2.y>.86)d=length(f)-h.x; a=op(d); }
+      c=vec3(a);`,
+`                                 // Oualata: three arched slits, round holes above them, a triangle over all
+      float k=clamp(floor(q.x/.375+.5),-1.,1.); vec2 t=q; t.x-=.375*k; float up=k==0.?.14:0.,y=t.y-.12-up; float a=op(y<0.?bx(t-vec2(0,-.45+up*.5),vec2(.132,.57+up*.5)):length(vec2(t.x,y))-.132); a*=1.-op(abs(t.y+.46)-.015);
+      vec2 z=q-vec2(0,.60); float j=clamp(floor(z.x/.235+.5),-2.,2.); z.x-=.235*j; a+=op(length(z)-.074); a+=op(tri(vec2(abs(q.x)-.235,q.y-.86),.135)); a+=op(length(q-vec2(0,.90))-.095)*(1.-op(min(abs(q.x),abs(q.y-.90))-.0125));
+      c=vec3(clamp(a,0.,1.));`,
+`                                 // Mogadishu: a pointed arch, its head carved like a flower, slats below and an open middle
+      vec2 p=q-vec2(0,.38); float a=op(bx(q-vec2(0,-.42),vec2(.50,.66))); a*=1.-op(abs(abs(q.x)-.19)-.018); a*=1.-op(abs(q.y+.42)-.018); if(abs(q.x)>.19)a*=op((abs(fract((abs(q.x)-.19)/.0775)-.5)-.29)*.0775);
+      float in1=max(length(vec2(abs(q.x)+.16,p.y))-.66,.045-p.y);
+      if(in1<.02){ vec2 z=p-vec2(0,.275); float r=length(z),th=atan(z.y,z.x),f=abs(fract(th/6.28318*12.)-.5); float w=max(abs(r-.140)-.062+.30*f*f,(f-.41)*r*.52); w=min(w,r-.050); float f2=abs(fract(th/6.28318*24.+.5)-.5); w=min(w,max(.232-r,(f2-.36)*r*.262)); a+=op(max(in1,w)); }
+      c=vec3(clamp(a,0.,1.));`,
+`                                 // Djibouti: a wide arcade arch, louvred shutters drawn almost shut
+      vec2 p=q-vec2(0,.30); float r=length(p),th=atan(p.y,p.x); float a=op(bx(q-vec2(0,-.42),vec2(.64,.66)));
+      float x=abs(q.x); if(x>.115){ a*=1.-op(abs(x-.150)-.036)*1.; a*=1.-op(abs(x-.60)-.040); a*=1.-op(abs(q.y+.36)-.034); a*=op((abs(fract(q.y/.094)-.5)-.215)*.094); }
+      if(p.y>-.02){ float f=abs(fract(th/3.14159*5.)-.5); a+=op(max(max(r-.64,-p.y+.03),max((f-.5)*r*.628+.016,.20-r)))+op(max(r-.165,-p.y+.03)); }
+      c=vec3(clamp(a,0.,1.));`,
+`                                 // Comoros: a scalloped arch over a carved lattice with a flower at each crossing
+      vec2 p=q-vec2(0,.36); float r=length(p),th=atan(p.y,p.x); float a=op(max(r-.50-.052*abs(cos(th*5.)),-p.y+.02)); a*=1.-op(abs(q.x)-.016)*1.; a*=1.-op(abs(r-.27)-.014);
+      float b=op(bx(q-vec2(0,-.40),vec2(.535,.67))); vec2 u=vec2(q.x+q.y,q.x-q.y)/.215,f=(fract(u)-.5)*.215*.7071,e=(fract(u+.5)-.5)*.215*.7071; float fl=length(e)-.036-.011*cos(6.*atan(e.y,e.x)); b*=1.-op(min(min(abs(e.x),abs(e.y))-.0125,fl)); a+=b;
+      c=vec3(clamp(a,0.,1.));`],
+  wall: [`                                   // Baghdad: pale yellow brick, worn at its edges
+      float ch=.128,row=floor(p.y/ch),len=.335; vec2 g=vec2(p.x/len+.5*mod(row,2.)+.03*h1(vec2(row,3.)),p.y/ch),i=floor(g),f=fract(g);
+      vec2 e=min(f,1.-f)*vec2(len,ch); float j=min(e.x,e.y)+.012*(mi-.5)+.006*(hi-.5),m=smoothstep(.006,.018,j),id=h1(i+2.),id2=h1(i+9.);
+      h=.20*m+.24*hi+.18*mi+.10*id2; c=mix(vec3(.66,.52,.32),vec3(.87,.74,.51),id*.65+lo*.45); c=mix(c,vec3(.62,.42,.27),step(.88,id2)*.55); c*=.80+.30*hi; c=mix(vec3(.58,.50,.38)*(.8+.3*hi),c,m);`,
+`                       // Damascus: a course of black stone, a course of white. Beirut: sandstone that drinks the rain
+      float br=uPlace==14?1.:0.,ch=mix(.42,.36,br),row=floor(p.y/ch),len=mix(1.10,.78,br)*(.85+.3*h1(vec2(row,8.))); vec2 g=vec2(p.x/len+.5*mod(row,2.)+.31*h1(vec2(row,3.)),p.y/ch),i=floor(g),f=fract(g);
+      vec2 e=min(f,1.-f)*vec2(len,ch); float j=min(e.x,e.y)+.010*(mi-.5)+.004*(hi-.5),m=smoothstep(.003,.015,j),id=h1(i+2.),id2=h1(i+9.),pk=fbm(p*vec2(12.,14.)+id*30.),po=smoothstep(.60,.78,fbm(p*vec2(7.,9.)+id*9.));
+      h=.15*m+.26*hi+.20*mi+.08*id2-.16*po*br+.10*pk;
+      vec3 wh=mix(vec3(.80,.71,.55),vec3(.94,.87,.73),id*.6+lo*.4),bk=mix(vec3(.21,.195,.19),vec3(.36,.33,.31),id*.6+lo*.4),sd=mix(vec3(.66,.46,.26),vec3(.86,.67,.43),id*.6+lo*.45);
+      c=mix(mod(row,2.)<.5?wh:bk,sd,br); c*=.82+.22*hi+.12*pk; c=mix(c,c*vec3(.70,.60,.50),br*po*.7); c=mix(c,c*vec3(.72,.66,.58),smoothstep(.58,.82,fbm(p*vec2(1.7,.8)+11.))*.6); c=mix(vec3(.62,.54,.43)*(.8+.3*hi),c,m);`,
+`                       // Muscat: lime over sarooj. Doha: gypsum, with a carved frieze
+      float tr=fbm(vec2(p.x*1.6+p.y*.4,p.y*3.6+lo*3.)); h=.36*tr+.30*mi+.20*hi+.04*gr; c=uPlace==15?mix(vec3(.78,.71,.60),vec3(.94,.89,.80),lo*.6+tr*.5):mix(vec3(.76,.66,.50),vec3(.92,.85,.71),lo*.6+tr*.5); c*=.90+.15*hi;
+      float ex=smoothstep(.655,.690,fbm(p*1.3+mi*.5+7.)); if(uPlace==15){ h-=.12*ex; c=mix(c,vec3(.66,.52,.38)*(.8+.35*hi),ex*.8); }
+      else{ float y=abs(p.y-20.-1.33),b=smoothstep(.108,.102,y); vec2 z=vec2(fract(p.x/.20)-.5,(p.y-20.-1.33)/.20); float d=abs(abs(z.x)+abs(z.y)-.36)-.055,d2=length(z)-.10; float cv=smoothstep(.02,-.02,min(d,d2)); h=mix(h,h*.5+.10+.34*cv,b); h-=.30*smoothstep(.012,.0,abs(y-.112)); c*=1.-.20*b*(1.-cv)-.25*smoothstep(.012,.0,abs(y-.112)); }`,
+`                       // Dubai and Mogadishu: coral from the sea under lime. Sand coloured in one, white in the other
+      float wh=uPlace==24?1.:0.,w=fbm(p*vec2(2.2,1.5)+mi),po=smoothstep(.48,.72,fbm(p*2.1+5.+3.*wh)); {vec2 g=p*mix(24.,19.,wh),i=floor(g);vec2 r=h2(i);po*=smoothstep(.0,.05,.06+.24*r.y-length((fract(g)-.5-(r-.5)*.4)*vec2(1.,1.3+r.x)))*step(.62,h1(i+4.));}
+      h=.34*mi+.26*hi+.12*w+.04*gr-.18*po; c=mix(mix(vec3(.66,.53,.37),vec3(.86,.74,.56),lo*.6+w*.5-.05),mix(vec3(.82,.78,.70),vec3(.96,.93,.86),lo*.6+w*.5-.05),wh); c*=.85+.21*hi; c=mix(c,c*vec3(.74,.68,.60),.55*smoothstep(.55,.80,fbm(vec2(p.x*4.,p.y*.6)+2.))); c*=1.-.30*po;`,
+`                       // Muharraq: white gypsum. Djibouti: yellow wash. Both worn off the sea stone
+      float dj=uPlace==25?1.:0.,w=fbm(p*1.5+mi*.6+4.+9.*dj),ex=smoothstep(.695,.725,w+.05*(hi-.5)); float v=vor(p*vec2(3.1,4.2)+mi*.5),rk=smoothstep(.03,.16,v);
+      float pl=.52+.18*mi+.18*hi+.04*gr,ro=.24+.17*rk+.22*fbm(p*9.)+.08*hi; h=mix(pl,ro,ex);
+      vec3 cp=mix(mix(vec3(.80,.74,.65),vec3(.94,.90,.82),lo*.6+.4*fbm(p*2.6)),mix(vec3(.74,.50,.22),vec3(.90,.70,.38),lo*.6+.4*fbm(p*2.6)),dj),ck=mix(vec3(.52,.45,.36),vec3(.74,.67,.56),h1(floor(p*3.))*.4+mi*.6); cp*=.86+.22*hi; cp=mix(cp,vec3(.86,.78,.64),dj*.45*smoothstep(.56,.80,fbm(p*vec2(2.6,1.2)+3.))); ck*=.70+.36*rk; c=mix(cp,ck,ex); c*=1.-.30*smoothstep(.02,.0,abs(w-.695));`,
+`                                   // Omdurman: jalous, mud laid by hand in courses, with a painted band
+      float y=p.y+.05*sin(p.x*1.3)+.04*mi,co=abs(fract(y/.62)-.5)*.62; float w=fbm(p*2.+mi); h=.46*mi+.26*hi+.2*w+.05*gr+.10*smoothstep(.0,.09,.31-co);
+      c=mix(vec3(.56,.38,.24),vec3(.78,.57,.39),lo*.7+w*.5-.1); c*=.84+.28*hi+.07*gr; float s=flecks(p,15.)+flecks(p+5.3,21.); c=mix(c,vec3(.80,.64,.42),.45*min(s,1.)); h+=.06*s; float cr=smoothstep(.02,.0,vor(p*1.7+mi*.6))*smoothstep(.54,.74,fbm(p*.7+6.)); c*=1.-.32*cr; h-=.3*cr;
+      float b=p.y-20.-1.17; if(b>0.&&b<.36){ float wr=smoothstep(.72,.42,fbm(p*vec2(9.,7.))); float z=abs(fract(p.x/.30)-.5)*.30,tr=smoothstep(.008,-.008,b-.045-(.150-z)*1.75+.008*(hi-.5)),li=smoothstep(.012,.004,abs(b-.020)-.010)+smoothstep(.012,.004,abs(b-.335)-.010); c=mix(c,vec3(.90,.85,.74)*(.86+.2*hi),clamp(tr*step(.045,b)+li,0.,1.)*wr*.9); float d=length(vec2(.15-z,b-.245))-.032; c=mix(c,vec3(.55,.17,.10),smoothstep(.008,-.004,d)*wr); }`,
+`                                   // Ghadames: gypsum smoothed by the palm of the hand, and what the women paint on it in red
+      float w=fbm(p*1.3+mi*.4),w2=fbm(p*3.1+2.); h=.50*w+.30*w2+.14*hi+.03*gr; c=mix(vec3(.82,.77,.68),vec3(.95,.92,.85),lo*.6+w*.5); c*=.92+.11*hi;
+      vec3 rd=vec3(.54,.10,.06); float y=p.y-20.,wr=smoothstep(.80,.40,fbm(p*vec2(8.,8.)+3.)),on=0.; float e=.006+.010*(hi-.5);
+      float b=y-1.13; if(b>0.&&b<.32){ float z=abs(fract(p.x/.24)-.5)*.24; on=max(on,smoothstep(e+.004,e-.004,abs(b-.018)-.010)); on=max(on,smoothstep(e+.004,e-.004,abs(b-.300)-.010)); float t=(b-.055)-(.120-z)*1.55; on=max(on,smoothstep(.007,-.007,t+e)*step(.050,b)); on=max(on,smoothstep(.006,-.004,length(vec2(.12-z,b-.222))-.020)); }
+      b=-1.10-y; if(b>0.&&b<.32){ float z=abs(fract(p.x/.24)-.5)*.24; on=max(on,smoothstep(e+.004,e-.004,abs(b-.018)-.010)); on=max(on,smoothstep(.006,-.004,abs(z+abs(b-.160)-.095)-.012+e)); on=max(on,smoothstep(.006,-.004,length(vec2(z,b-.160))-.024)); on=max(on,smoothstep(e+.004,e-.004,abs(b-.300)-.010)); }
+      c=mix(c,rd*(.8+.4*hi),on*wr*.92);`,
+`                                   // Sidi Bou Said: coat over coat of lime, and tiles along the foot of the wall
+      float w=fbm(p*1.7+mi*.5),tr=fbm(vec2(p.x*2.2,p.y*5.+lo*3.)); h=.36*w+.22*tr+.20*hi+.04*gr; c=mix(vec3(.84,.83,.80),vec3(.96,.955,.93),lo*.5+w*.5); c*=.92+.10*hi; float cr=smoothstep(.014,.0,vor(p*1.9+mi))*smoothstep(.56,.74,fbm(p*.9+8.)); c*=1.-.25*cr; h-=.12*cr;
+      float y=p.y-20.+1.10; if(y<0.){ float s=.30; vec2 g=vec2(p.x,y)/s,i=floor(g); vec2 f=fract(g)-.5,z=abs(f); float gl=smoothstep(.497,.485,max(z.x,z.y)); vec3 bl=vec3(.06,.17,.42),wh=vec3(.86,.85,.78),oc=vec3(.78,.50,.12),gn=vec3(.10,.36,.27);
+        float st=min(max(z.x,z.y),(z.x+z.y)*.7071),r=length(f); vec3 t=wh; t=mix(t,bl,smoothstep(.012,-.012,abs(st-.30)-.035)); t=mix(t,oc,smoothstep(.012,-.012,st-.20)); t=mix(t,wh,smoothstep(.012,-.012,r-.125)); t=mix(t,bl,smoothstep(.012,-.012,r-.070)); vec2 cn=.5-z; t=mix(t,gn,smoothstep(.012,-.012,length(cn)-.13)); t=mix(t,wh,smoothstep(.012,-.012,length(cn)-.055)); t*=.84+.10*h1(i)+.14*mi; c=mix(vec3(.55,.52,.46),t,gl); h=.40+.10*gl+.05*mi+.05*lo;
+        float ed=smoothstep(-.050,-.044,y); c=mix(c,bl*(.8+.3*hi),ed); h=mix(h,.60,ed); }`,
+`                                   // Ghardaia: lime swept on with a branch of the palm
+      vec2 z=vec2(p.x+.35*lo,p.y+.22*sin(p.x*.9)+.30*lo); float br=fbm(vec2(z.x*2.6,z.y*7.5)),lu=fbm(p*3.6+3.); h=.22*br+.46*lu+.22*hi+.04*gr; c=mix(vec3(.74,.62,.47),vec3(.93,.84,.69),lo*.55+lu*.45); c*=.84+.20*br+.10*hi;`,
+`                                   // Oualata: red clay, and white lines drawn on it with a finger
+      float w=fbm(p*1.8+mi*.5); h=.36*w+.30*mi+.24*hi+.05*gr; c=mix(vec3(.50,.25,.15),vec3(.70,.40,.26),lo*.6+w*.5-.05); c*=.84+.26*hi;
+      vec2 s=vec2(1.78,1.36),g=vec2(p.x-20.,p.y-20.)/s+vec2(.0,.5)+vec2(.5*0.,0.),i=floor(g); vec2 z=(fract(g)-.5)*s; float r=length(z),th=atan(z.y,z.x),d=9.; if(abs(i.y)>.5)z+=9.; r=length(z);
+      d=min(d,abs(r-.30-.055*cos(th*4.))-.0165); d=min(d,abs(r-.205-.050*cos(th*4.+3.1416))-.0140); d=min(d,abs(length(abs(z)-.078)-.050)-.0130); d=min(d,length(z)-.026); vec2 x=vec2(abs(z.x),abs(z.y)); d=min(d,abs(length(x-vec2(.0,.455))-.062)-.0140); d=min(d,abs(length(x-vec2(.455,.0))-.062)-.0140); d=min(d,length(x-vec2(.265,.265)*1.05)-.024);
+      float bd=p.y-20.-1.20; float zz=abs(fract(p.x/.26)-.5)*.26; d=min(d,abs(bd)-.0115); d=min(d,abs(bd-.27)-.0115); d=min(d,abs(bd-.055-zz*1.15)-.0110); d=min(d,abs(length(vec2(zz,bd-.180))-.030)-.0085);
+      float on=smoothstep(.007,-.005,d+.007*(hi-.5))*smoothstep(.80,.42,fbm(p*vec2(8.,7.)+5.)); c=mix(c,vec3(.93,.88,.79)*(.86+.2*hi),on*.92); h+=.07*on;`,
+`                                   // Moroni: black stone from the mountain, set in white lime
+      vec2 g=p*vec2(1.55,2.05)+.20*vec2(mi,lo); vec2 i=floor(g),f=fract(g); float a=9.,b=9.; vec2 k=i;
+      for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 n=vec2(x,y);vec2 d=n+.5+(h2(i+n)-.5)*.70-f;float l=max(abs(d.x),abs(d.y))*.40+length(d)*.60;if(l<a){b=a;a=l;k=i+n;}else b=min(b,l);}
+      float j=b-a+.06*(hi-.5),m=smoothstep(.055,.110,j),id=h1(k+2.),ve=0.; {vec2 q=p*30.+2.*vec2(mi,hi),n=floor(q),r=h2(n); ve=m*smoothstep(.0,.10,.05+.26*r.y-length(fract(q)-.5-(r-.5)*.45))*step(.45,h1(n+4.));} h=.20*m*smoothstep(0.,.35,j)+.26*hi+.16*mi+.08*id-.10*ve;
+      c=mix(vec3(.21,.19,.19),vec3(.40,.36,.335),id*.6+lo*.5); c*=.80+.34*hi; c*=1.-.35*ve; c=mix(mix(vec3(.76,.71,.62),vec3(.90,.86,.78),mi)*(.84+.24*hi),c,m);`],
+  mat: [0, 1, 1, 2, 3, 2, 4, 5, 6, 7, 8, 9, 3, 4, 10] };
   // each wall has its own small programs, made when it is first seen
-  const own = {}, forPlace = (k, n) => own[k + n] ??= prog(VQ, (k === 'light' ? FL : FW).replace('PLACE', `const int uPlace=${n};`));
+  const source = (k, n) => { let t = (k === 'light' ? FL : FW).replace('PLACE', `const int uPlace=${n};`); if (n > 11) { const c = k === 'light' ? MORE.light[n - 12] : MORE.wall[MORE.mat[n - 12]]; t = t.slice(0, t.indexOf('//<<')) + '{' + c + '\n}\n' + t.slice(t.indexOf('//>>')); } return t; };
+  const own = {}, forPlace = (k, n) => own[k + n] ??= prog(VQ, source(k, n));
   const none = gl.createVertexArray();
 
   const tex = (w, h, ifmt, fmt, type, mip, wrap) => {
@@ -438,7 +576,7 @@ const Light = canvas => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, opt.name ? s.of : null); gl.viewport(0, 0, w, h);
     const C = P.comp.u; gl.useProgram(P.comp.p); gl.uniform1i(C.uL, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, s.wt); gl.uniform1i(C.uWall, 1); gl.activeTexture(gl.TEXTURE0);
     gl.uniform2f(C.uRes, w, h); const px = Math.max(1, h / 900); gl.uniform2f(C.uPx, px / w, px / h); gl.uniform2f(C.uDir, ...dir);
-    gl.uniform3f(C.uAmb, ...sc.amb); gl.uniform3f(C.uBou, ...sc.bou); gl.uniform1f(C.uExp, sc.exp); gl.uniform1f(C.uSeed, opt.seed ?? (sc.T * 7.3 % 10)); gl.uniform1f(C.uBW, opt.bw ? 1 : 0); gl.uniform1f(C.uBump, [4.2, 4.6, 3.4, 2.2, 4.2, 3.4, 3.6, 3.8, 3.6, 4.4, 2.4, 4.0][sc.place]); gl.uniform1f(C.uFade, sc.fade ?? 1);
+    gl.uniform3f(C.uAmb, ...sc.amb); gl.uniform3f(C.uBou, ...sc.bou); gl.uniform1f(C.uExp, sc.exp); gl.uniform1f(C.uSeed, opt.seed ?? (sc.T * 7.3 % 10)); gl.uniform1f(C.uBW, opt.bw ? 1 : 0); gl.uniform1f(C.uBump, [4.2, 4.6, 3.4, 2.2, 4.2, 3.4, 3.6, 3.8, 3.6, 4.4, 2.4, 4.0, 2.7, 3.4, 3.8, 3.8, 3.8, 3.8, 4.0, 4.4, 4.2, 3.6, 4.4, 4.0, 3.8, 4.0, 3.6][sc.place]); gl.uniform1f(C.uFade, sc.fade ?? 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (!opt.bw && sc.dust !== 0) {
       const M = P.mote; gl.useProgram(M.p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.uniform1i(M.u.uL, 0); gl.uniform1f(M.u.uT, sc.T); gl.uniform1f(M.u.uW, sc.wind); gl.uniform1f(M.u.uPx, px * 1.5); gl.uniform1f(M.u.uK, (sc.dust ?? 1) * (sc.fade ?? 1) * .85); gl.uniform2f(M.u.uDir, ...dir); gl.uniform2f(M.u.uRes, w, h);

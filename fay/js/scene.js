@@ -6,7 +6,22 @@ const Scene = (() => {
     { name: 'طُوكْيُو', trees: ['maple'], cloud: .4, gain: 1.4 }, { name: 'نِيُويُورْك', trees: ['plane'], cloud: .45, gain: 1.25 }, { name: 'سِيَاتِل', trees: ['fir'], cloud: .8, gain: 1.15, wet: 1 },
     { name: 'حَائِل', trees: ['athel', 'talh'], cloud: .25, gain: 1.25 }, { name: 'الحِجَاز', trees: ['neem', 'palm'], cloud: .3, gain: 1.15 },
     { name: 'مِصْر', trees: ['gumm', 'palm'], cloud: .25, gain: 1.2 }, { name: 'الكُوَيْت', trees: ['sidr', 'palm'], cloud: .25, gain: 1.15 },
-    { name: 'المَغْرِب', trees: ['naranj'], cloud: .4, gain: 1.3 }, { name: 'فِلَسْطِين', trees: ['olive', 'orange'], cloud: .45, gain: 1.1 }
+    { name: 'المَغْرِب', trees: ['naranj'], cloud: .4, gain: 1.3 }, { name: 'فِلَسْطِين', trees: ['olive', 'orange'], cloud: .45, gain: 1.1 },
+    { name: 'العِرَاق', trees: ['palm', 'naranj'], cloud: .25, gain: 1.2 },
+    { name: 'سُورِيَا', trees: ['naranj', 'olive'], cloud: .4, gain: 1.6 },
+    { name: 'لُبْنَان', trees: ['orange', 'olive'], cloud: .45, gain: 1.2 },
+    { name: 'عُمَان', trees: ['palm'], cloud: .2, gain: 1.05 },
+    { name: 'الإِمَارَات', trees: ['palm', 'sidr'], cloud: .2, gain: 1.15 },
+    { name: 'قَطَر', trees: ['sidr', 'palm'], cloud: .2, gain: 1.1 },
+    { name: 'البَحْرَيْن', trees: ['palm', 'sidr'], cloud: .25, gain: 1.1 },
+    { name: 'السُّودَان', trees: ['neem', 'palm'], cloud: .15, gain: 1.5 },
+    { name: 'لِيبِيَا', trees: ['palm', 'olive'], cloud: .25, gain: 1.05 },
+    { name: 'تُونِس', trees: ['olive', 'naranj'], cloud: .4, gain: 1.0 },
+    { name: 'الجَزَائِر', trees: ['palm'], cloud: .25, gain: 1.2 },
+    { name: 'مُورِيتَانِيَا', trees: ['talh', 'palm'], cloud: .15, gain: 1.35 },
+    { name: 'الصُّومَال', trees: ['neem', 'palm'], cloud: .35, gain: 1.0 },
+    { name: 'جِيبُوتِي', trees: ['talh', 'neem'], cloud: .25, gain: 1.15 },
+    { name: 'جُزُر القَمَر', trees: ['palm'], cloud: .45, gain: 1.35 }
   ];
   // what each wall takes from its country, and the maqams of its morning, afternoon, evening and late night
   const ABOUT = [
@@ -19,7 +34,22 @@ const Scene = (() => {
     ['مشربيّةٌ من خشبٍ مخروط، وصفوفٌ من حجرٍ أبيض وأحمر كالتي في القاهرة المملوكيّة، وجُمَّيزةٌ أو نخلة.', 'rast bayati nahawand hijaz'],
     ['قضبانٌ في إطارٍ من الساج، وجصٌّ تقشّر عن صخر البحر، وصاري بُومٍ وحباله تتمايل في الخارج، وسدرةٌ أو نخلة.', 'rast bayati hijaz bayati'],
     ['قوسٌ كحدوة الفرس، ونجومٌ مثمّنة من زجاجٍ ملوّن، وتادلاكت مرّاكش، ونارنجة.', 'nahawand hijaz hijaz kurd'],
-    ['ثلاثة أقواسٍ في حجرٍ قدسيّ، وستارةٌ مطرّزةٌ بالأحمر، وزيتونةٌ أو برتقالة.', 'bayati rast hijaz saba']];
+    ['ثلاثة أقواسٍ في حجرٍ قدسيّ، وستارةٌ مطرّزةٌ بالأحمر، وزيتونةٌ أو برتقالة.', 'bayati rast hijaz saba'],
+    ['شناشيلُ بزجاجٍ ملوّن في أعلى الشبابيك، وآجُرٌّ أصفر كآجُرّ بغداد، ونخلةٌ أو نارنجة.', 'bayati hijaz nahawand hijaz'],
+    ['صفٌّ من حجرٍ أسود وصفٌّ من حجرٍ أبيض كبيوت دمشق القديمة، وحديدٌ معقودٌ على الشبّاك، ونارنجةٌ أو زيتونة.', 'rast rast bayati nahawand'],
+    ['قوسان بينهما عمودٌ نحيل يسمّونه المَنْدَلون، وحجرٌ رمليّ، وبرتقالةٌ أو زيتونة.', 'rast bayati nahawand hijaz'],
+    ['شبّاكٌ من خشبٍ مخروط تحت مروحةٍ من الجصّ، وجيرٌ على صاروج، ونخلة.', 'rast hijaz bayati rast'],
+    ['جصٌّ مخرّمٌ بدوائر متداخلة، وجدارٌ من حجر البحر، ونخلةٌ أو سدرة.', 'rast bayati bayati hijaz'],
+    ['جصٌّ منقوشٌ بالنجوم فوق ثلاث فتحاتٍ نحيلة، وإفريزٌ محفور، وسدرةٌ أو نخلة.', 'bayati rast hijaz bayati'],
+    ['نصفُ دائرةٍ من زجاجٍ ملوّن فوق مصراعين، أحدهما مفتوحٌ لنسيم البحر، ونخلةٌ أو سدرة.', 'rast bayati rast hijaz'],
+    ['طينٌ من ضفّة النيل، ولَبِنٌ صُفّ مثلّثاتٍ ليمرّ الهواء، وشريطٌ مرسومٌ في أعلى الجدار، ونيمةٌ أو نخلة.', 'rast nahawand rast kurd'],
+    ['جدرانٌ بيضاء ترسم عليها النساء بالأحمر كبيوت غدامس، وفتحاتٌ من مثلّثاتٍ ومعيّنات، ونخلةٌ أو زيتونة.', 'rast hijaz kurd saba'],
+    ['حديدٌ يلتفّ على نفسه كالخطّ، وجيرٌ أبيض، وزلّيجٌ عند أسفل الجدار، وزيتونةٌ أو نارنجة.', 'rast nahawand hijaz hijaz'],
+    ['نوافذُ صغيرةٌ متفرّقة يدخل منها الضوء قطعًا، وجيرٌ خشن فيه أثر اليد كبيوت وادي مِزاب، ونخلة.', 'rast kurd hijaz nahawand'],
+    ['طينٌ أحمر تنقشه النساء بالأبيض كبيوت وَلَاتَة، وثلاث فتحاتٍ مقوّسة، وطلحةٌ أو نخلة.', 'rast bayati hijaz kurd'],
+    ['حجرُ المرجان تحت جيرٍ أبيض كبيوت مقديشو القديمة، وقوسٌ في رأسه زهرةٌ محفورة، ونيمةٌ أو نخلة.', 'rast rast bayati kurd'],
+    ['قوسٌ واسع، ومصاريعُ من خشبٍ مائل تأخذ الضوء وتردّ الحرّ، وطلاءٌ أصفر تقشّر، وطلحةٌ أو نيمة.', 'nahawand rast bayati kurd'],
+    ['حجرٌ أسود من البركان في جيرٍ أبيض، وشبكةٌ من خشبٍ منقوشٍ بالزهر، وسعف.', 'rast bayati nahawand hijaz']];
   WALLS.forEach((w, i) => { w.about = ABOUT[i][0]; w.maqam = ABOUT[i][1]?.split(' '); });
   const place = (id, wall) => { const c = CITIES.find(c => c[0] === id); return c && { id, name: c[1], en: c[2], lat: c[3], lng: c[4], tz: c[5], wall: WALLS[wall] ? wall : c[6] }; };
   const PLACES = ['riyadh', 'hail', 'haraz', 'amman', 'tokyo', 'newyork', 'seattle'].map(id => place(id));
@@ -71,7 +101,7 @@ const Scene = (() => {
     const word = a > -.833 ? (d < 0 ? 'ظل' : 'فيء') : a > -9 ? (f < .5 ? 'شفق' : 'غبش') : (useMoon && mo.alt > 2 ? 'سمر' : 'سراج');
     return {
       species, seed, frac: Trees.foliage(species, p.lat < 0 ? (doy + 182) % 365 : doy), place: p.wall, rain, T: ((t % 600) + 600) % 600, wind: W, birds: birds(t, a < 0), sources: src,
-      amb, bou: [1.1, .92, .74], exp: 1.12 + 1.1 * (1 - day1), cup: sm(9.8, 10.1, L.h) * (1 - sm(14.9, 15.05, L.h)),
+      amb, bou: [1.1, .92, .74], exp: 1.12 + 1.1 * (1 - day1), cup: p.wall > 18 && p.wall !== 21 && p.wall !== 26 ? 0 : sm(9.8, 10.1, L.h) * (1 - sm(14.9, 15.05, L.h)),
       info: { hour, name: HOURS[hour], word, up: sp.up, f, span: sp, sky: k, local: L, tree: TREE[species], place: p, open, cloud: cl }
     };
   }
