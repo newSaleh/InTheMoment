@@ -270,7 +270,7 @@
   function dates() {
     const box = $('dates'); box.replaceChildren(); const add = (t, s, p, ms) => { const b = el('button'); b.append(el('b', t), el('span', s)); b.onclick = () => { close('words'); cut(() => { place = p; places(); go(ms); }); show(); }; box.append(b); }, R0 = known('riyadh'), H0 = known('haraz'), T0 = known('tokyo');
     const n = Date.now(); let g = golden(n, place), day = 'اليوم'; if (g && n > g[3]) { g = golden(n + 24 * HOUR, place); day = 'غدًا'; }
-    if (g) { const i = n < g[1] || day === 'غدًا' ? 0 : 2; add(`${day}، الضوء الذهبي من ${timeAt(g[i], place)} إلى ${timeAt(g[i + 1], place)}`, `شمسٌ منخفضة، ظلالها طويلة وضوؤها ليّن: أحسن وقتٍ للتصوير في ${place.name}. وعلى شريط اليوم أسفل الجدار تراه بلونه.`, place, (g[i] * 2 + g[i + 1]) / 3); }
+    if (g) { const i = n < g[1] || day === 'غدًا' ? 0 : 2; add(`${day}، الضوء الذهبي من ${timeAt(g[i], place)} إلى ${timeAt(g[i + 1], place)}`, `يأتي مرتين كل يوم، بعد الشروق وقبل الغروب: شمسٌ منخفضة، ظلالها طويلة وضوؤها ليّن، وهو أحسن وقتٍ للتصوير في ${place.name}. وعلى شريط اليوم أسفل الجدار تراه بلونه.`, place, (g[i] * 2 + g[i + 1]) / 3); }
     let m = fullMoon(), at = dayAt(m, place, 22); if (Math.abs(at + 24 * HOUR - m) < Math.abs(at - m)) at += 24 * HOUR; if (Math.abs(at - 24 * HOUR - m) < Math.abs(at - m)) at -= 24 * HOUR;
     const L = Scene.parts(at, place), today = Scene.parts(Date.now(), place).day === L.day;
     add(today ? 'الليلة، ليلة البدر' : `ليلة ${week(at, place)} ${miladi(L)}، ليلة البدر`, 'السمر في أتمّه: ظلُّ قمرٍ كامل على الجدار.', place, at);
