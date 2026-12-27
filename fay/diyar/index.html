@@ -34,6 +34,9 @@ button{background:none;border:0;padding:0 12px;min-height:44px;cursor:pointer}
 h1,h2,h3,p{margin:0;font-weight:400}
 #wall{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 #wall:active{cursor:grabbing}
+#film{position:fixed;inset:0;pointer-events:none;overflow:hidden;visibility:hidden}
+#film video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.8s linear}
+#film video.in{opacity:1}
 .ui{transition:opacity .9s ease,visibility .9s}
 .off{opacity:0;visibility:hidden;pointer-events:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -41,6 +44,7 @@ h1,h2,h3,p{margin:0;font-weight:400}
 </head>
 <body>
 <canvas id="wall" aria-label="ضوء اللحظة على الجدار"></canvas>
+<div id="film"></div>
 
 <style>
 #intro{position:fixed;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none;padding:24px;background:radial-gradient(75% 60% at 50% 50%,rgba(12,9,6,.72),rgba(12,9,6,.34) 70%,rgba(12,9,6,.12));transition:opacity 1.6s ease,visibility 1.6s}
@@ -167,13 +171,15 @@ h1,h2,h3,p{margin:0;font-weight:400}
 #found{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0 18px;margin-top:8px}
 #found button{text-align:start;padding:6px 2px;font-size:22px;border-bottom:1px solid rgba(243,230,208,.18);min-height:48px}
 #cities p{max-width:36em;color:var(--soft);font-size:20px}
+#pic>div{display:flex;flex-wrap:wrap;gap:10px;margin:2px 0 10px}#pic button{border:1px solid rgba(243,230,208,.4);border-radius:22px;padding:0 20px;font-size:22px}#pic button[aria-pressed=true]{background:var(--ink);color:var(--wall)}
 </style>
 <section id="cities" class="sheet ui off" aria-label="المدن"><header><h2>المدن</h2><button data-close>أغلق</button></header><main>
+  <div id="pic" hidden><h3 style="margin-top:0">الصورة</h3><div><button data-pic="real">تصويرٌ حقيقي</button><button data-pic="drawn">جدارٌ مرسوم</button></div><p>في التصوير ترى ضوءًا وظلالًا صوّرها ناسٌ بكاميراتهم، ويتبدّل مع الساعة. وفي المرسوم ترى جدار المدينة التي اخترتها، والشمس في موضعها منها الآن.</p><h3>مدنك</h3></div>
   <div id="mine"></div>
   <h3>أضف مدينة</h3>
   <label for="find" hidden>ابحث عن مدينة</label><input id="find" type="search" autocomplete="off" placeholder="ابحث عن مدينة أو بلد">
   <div id="found"></div>
-  <p style="margin-top:26px">لكلِّ مدينةٍ شمسُها وقمرها وساعتها، وتختار لها ما تحبّ من اثني عشر جدارًا. وفي الويدجت: اضغط عليه مطوّلًا، ثم Edit Widget، واختر المدينة.</p>
+  <p style="margin-top:26px">لكلِّ مدينةٍ شمسُها وقمرها وساعتها، وتختار لها ما تحبّ من الجدران. وفي الويدجت: اضغط عليه مطوّلًا، ثم Edit Widget، واختر المدينة.</p>
 </main></section>
 
 <style>
@@ -198,6 +204,7 @@ h1,h2,h3,p{margin:0;font-weight:400}
 <section id="words" class="sheet ui off" aria-label="ما هذا الضوء؟"><header><h2>ما هذا الضوء؟</h2><button data-close>أغلق</button></header><main>
   <blockquote id="verse"><p></p><p></p><footer></footer></blockquote>
   <h3>ما هذه الصفحة؟</h3>
+  <p id="realnote" hidden>ما تراه الآن تصويرٌ حقيقي، لا رسمٌ ولا توليد: <span id="realof"></span>. صوّره أناسٌ في بلادٍ مختلفة وأتاحوه مجانًا على <a id="reallink" target="_blank" rel="noopener" style="color:inherit"><bdi>Pexels</bdi></a>، واختير لكلِّ ساعةٍ ما يشبه ضوءها. فالوقت والساعة وأسماؤها من مدينتك، أما المكان الذي في الصورة فليس منها. وما يأتي بعد هذا عن موضع الشمس والشجرة هو عن الجدار المرسوم، وتجده في «المدن».</p>
   <p>ساعةٌ من ضوء. ما على الجدار هو ضوء هذه الدقيقة في المدينة التي اخترتها: الشمس في موضعها الحقيقي الآن، أو القمر ليلًا. تنتقل البقعة على الجدار مع مرور اليوم وتميل ويتغيّر لونها، فتعرف الوقت بنظرة، وتحتها الساعة بالأرقام. إذا سحبت الجدار ذهبتَ إلى وقتٍ آخر، وزرّ «عُد إلى الآن» يرجعك.</p>
   <p>«جلسة» عشر دقائق: تخفي كلَّ كتابة وتُسكت العود وتترك الضوء والريح، ثم ينبّهك العود عند النهاية. و«مرور اليوم» يريك أربعًا وعشرين ساعة في دقيقة.</p>
   <h3 id="aboutof"></h3>
@@ -217,7 +224,7 @@ h1,h2,h3,p{margin:0;font-weight:400}
   <p>بقع الضوء المستديرة ليست رسمًا: كلُّ فُرجةٍ بين الأوراق تعمل كثقب كاميرا، فتطبع على الجدار صورةَ قرص الشمس. واليابانيون يسمّون هذا الضوء «كوموريبي»، وكان هيراياما في فيلم <bdi>Perfect Days</bdi> يصوّره كلَّ يومٍ في استراحة الغداء.</p>
   <p>والعود لا تسجيل فيه: أوتاره معادلات، وأرباع نغماته مضبوطة، ولا تبدأ جملةٌ منه في الغالب إلا إذا هبّت الريح. اختيار المقام لكلِّ ساعةٍ وبلدٍ اجتهادٌ لا تقليدٌ موروث.</p>
   <p>تعريفا الظلّ والفيء من مادة «ظلل»، والسمر من مادة «سمر»، في لسان العرب. والأبيات لأصحابها، وتُروى بعض ألفاظها بأكثر من وجه. أما السطر الذي تحت اسم كلِّ ساعة فمكتوبٌ لهذه الصفحة.</p>
-  <p>النسخة ١٩</p>
+  <p>النسخة ٢٠</p>
 </main></section>
 
 <section id="view" class="sheet ui off" aria-label="الصورة"><div>
@@ -233,6 +240,7 @@ h1,h2,h3,p{margin:0;font-weight:400}
 <script src="../js/light.js"></script>
 <script src="../js/cities.js"></script>
 <script src="../js/scene.js"></script>
+<script src="../js/films.js"></script>
 <script src="../js/oud.js"></script>
 <script src="../js/app.js"></script>
 </body>

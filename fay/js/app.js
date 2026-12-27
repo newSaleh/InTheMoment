@@ -51,8 +51,9 @@
   let place = (SET && !mine.some(c => c.id === location.hash.slice(1)) ? null : known(location.hash.slice(1))) || known(store.get('place')) || known(mine[0].id), travel = null, lapse = null, vel = 0;
   const clock = () => still ? 1234 : Date.now() / 1000 % 864000;
   const nowMs = () => { const n = performance.now(); if (lapse) return lapse.from + (n - lapse.t0) / lapse.dur * 24 * HOUR; return travel ? travel.ms + (n - travel.t0) : Date.now(); };
-  const go = ms => { lapse = null; travel = { ms, t0: performance.now() }; mark(); };
-  const present = () => { lapse = null; travel = null; mark(); };
+  let special = false;   // an eclipse or a full moon can only be drawn
+  const go = ms => { lapse = null; special = false; travel = { ms, t0: performance.now() }; mark(); };
+  const present = () => { lapse = null; special = false; travel = null; mark(); };
 
   // ---- renderer
   const cv = $('wall'); let R = null, dead = false;
@@ -64,26 +65,39 @@
   const fit = () => { const w = Math.round(innerWidth * scale), h = Math.round(innerHeight * scale); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } };
   addEventListener('resize', fit); fit();
 
+  // ---- real films of light, one for each hour. A page of chosen places, the Mac app and a page inside Claude keep the drawn wall
+  const canFilm = !SET && !MAC && !window.claude?.use && typeof Films === 'function', films = canFilm ? Films($('film')) : null; let real = canFilm && store.get('real', true), hung = '', told = false; if (films) films.still = still;
+  const filming = () => real && !special && !(films.failed && performance.now() - films.failed < 6e4);
+  function pick() { // it changes with the hour, from day to day and from city to city; a rainy night has its own
+    const w = !travel && !lapse && weather(), L = FILMS[info.hour]; if (w && w.r > .1 && !info.up) return RAIN; let n = info.local.d; for (const c of place.id) n += c.charCodeAt(0); return L[n % L.length];
+  }
+  const nowFilm = () => (real && films.ready ? films.now : null);
+
   // Light on the battery: about 24 pictures a second, and after five minutes with no touch the wall falls asleep and
   // is drawn once a minute, in silence. A session of sitting and the day in a minute keep it awake.
   let touched = performance.now(), asleep = false;
   for (const t of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(t, () => { touched = performance.now(); if (asleep) { asleep = false; lastWall = 0; if (loud) ctx?.resume(); } }, { passive: true });
-  let fade = still ? 1 : 0, aim = 1, then = null, last = 0, slow = 0, info = null, shown = '', lastWall = 0;
+  let hungAt = 0, drawn = false; let fade = still ? 1 : 0, aim = 1, then = null, last = 0, slow = 0, info = null, shown = '', lastWall = 0;
   const cut = fn => { aim = 0; then = fn; };       // dip to dark, change the wall, and come back
   const covered = () => ['box', 'words', 'cities', 'view'].some(i => !$(i).classList.contains('off'));
   function frame(n) {
     if (!asleep && entered && n - touched > 3e5 && !sitting && !lapse) { asleep = true; if (voice !== 'own' || !own || own.paused) ctx?.suspend(); }
     asleep || document.hidden ? setTimeout(() => requestAnimationFrame(frame), 700) : requestAnimationFrame(frame); if (dead) return;
-    if (asleep && n - lastWall < 6e4) return;
+    if (asleep && n - lastWall < 6e4) { if (films && n - lastWall > 6e3) films.rest(); return; }
     const dt = n - last; if (dt < 39) return; last = n; const s = Math.min(dt, 100) / 1000;
-    if (document.hidden) return;
+    if (document.hidden) { films?.rest(); return; }
     if (dt < 400) { slow = slow * .95 + dt * .05; if (n > 6000 && slow > 64 && scale > .6) { scale *= .8; slow = 42; fit(); } }
     if (Math.abs(vel) > .5 && travel && !drag) { travel.ms += vel * s * 1000; vel *= Math.pow(.02, s); }
     if (lapse && n - lapse.t0 > lapse.dur) { touched = n; present(); show(); }
     if (aim) aim = entered || dead ? 1 : .8;                       // behind the first word the wall waits a little darker, and opens at the touch
     fade += Math.sign(aim - fade) * Math.min(Math.abs(aim - fade), s * (aim ? .55 : 2.6)); if (!aim && fade <= .001 && then) { then(); then = null; aim = 1; }
     if (covered() && n - lastWall < 900) return; lastWall = n;
-    const sc = Scene.at(nowMs(), clock(), place, lapse?.day, travel || lapse ? null : weather()); info = sc.info; sc.fade = fade * fade * (3 - 2 * fade); R.draw(sc); if (MAC && !checked && fade >= .8) check();
+    const sc = Scene.at(nowMs(), clock(), place, lapse?.day, travel || lapse ? null : weather()); info = sc.info; sc.fade = fade * fade * (3 - 2 * fade);
+    if (films) { // while the hand moves through the day a film waits until it rests
+      const f = filming() && pick(); if (f) { if (hung !== f[0]) { hung = f[0]; hungAt = n; } if (!(asleep && films.now?.f === f) && (!films.now || lapse || n - hungAt > 260)) films.show(f); } else films.stop(); if (!f && real && !special && !told) { told = true; hint('لم يصل التصوير، فهذا هو الجدار المرسوم', 6000); }
+      const s = $('film').style; s.visibility = films.ready ? 'visible' : 'hidden'; s.opacity = sc.fade; if (f) { if (!films.ready && !drawn) { label(); return; } if (films.ready) { drawn = false; cv.style.opacity = 0; label(); music(sc); return; } }
+    }
+    drawn = true; cv.style.opacity = 1; R.draw(sc); if (MAC && !checked && fade >= .8) check();
     label(); music(sc);
   }
   // in the Mac app: say in its log whether light really reached the screen
@@ -92,14 +106,15 @@
     for (let y = 1; y < 12; y++) for (let x = 1; x < 12; x++) { g.readPixels(Math.floor(w * x / 12), Math.floor(h * y / 12), 8, 8, g.RGBA, g.UNSIGNED_BYTE, px); const l = (px[0] + px[1] + px[2]) / 3; most = Math.max(most, l); sum += l; n++; }
     tell({ log: `drawn ${w}x${h}, lightest ${Math.round(most)}, mean ${Math.round(sum / n)}, error ${g.getError()}, ${place.id} ${info.name}` });
   };
+  const filming2 = () => !!(films && filming());
   let named = '';
   function label() {
-    const L = info.local, k = [Math.floor(L.h * 60 + .001), Math.floor(Date.now() / 6e4), info.name, info.word, info.tree, place.id, L.day, !!travel, !!lapse].join(); if (document.activeElement !== $('scrub') || !scrubbing) $('scrub').value = Math.round(L.h * 60); { const s = Astro.sunAlt(nowMs(), place), m = info.sky.moon, o = s > -1 ? toneOf(Math.max(s, 1)) : m.alt > 2 && m.lit > .06 ? '#dbe6ff' : '#e9b98a'; if (o !== orb) { orb = o; $('scrub').style.setProperty('--orb', o); $('scrub').style.setProperty('--halo', o + (s > -1 ? '88' : '55')); } }
+    const L = info.local, k = [Math.floor(L.h * 60 + .001), Math.floor(Date.now() / 6e4), info.name, info.word, info.tree, place.id, L.day, !!travel, !!lapse, filming2()].join(); if (document.activeElement !== $('scrub') || !scrubbing) $('scrub').value = Math.round(L.h * 60); { const s = Astro.sunAlt(nowMs(), place), m = info.sky.moon, o = s > -1 ? toneOf(Math.max(s, 1)) : m.alt > 2 && m.lit > .06 ? '#dbe6ff' : '#e9b98a'; if (o !== orb) { orb = o; $('scrub').style.setProperty('--orb', o); $('scrub').style.setProperty('--halo', o + (s > -1 ? '88' : '55')); } }
     if (k === shown) return; shown = k; const ms = nowMs(); paintDay(ms);
     if (named !== info.name) { const first = !named; named = info.name; for (const [i, t] of [['hour', info.name], ['say', SAY[info.hour]]]) { const e = $(i); e.textContent = t; e.classList.remove('swap'); if (!first) { void e.offsetWidth; e.classList.add('swap'); } } if (!first && !travel && !lapse && !sitting && entered && $('hud').classList.contains('off') && !covered()) hint(`${info.name}. ${SAY[info.hour]}`, 9000); }
-    $('time').textContent = time(L.h); $('mini').textContent = `${time(L.h)}، ${info.name}`; $('now').textContent = `عُد إلى الآن، ${timeAt(Date.now(), place)}`; $('line').textContent = [WORDS[info.word][0], info.tree, place.name, sky()].filter(Boolean).join('، ');
+    $('time').textContent = time(L.h); $('mini').textContent = `${time(L.h)}، ${info.name}`; $('now').textContent = `عُد إلى الآن، ${timeAt(Date.now(), place)}`; $('line').textContent = [WORDS[info.word][0], filming2() ? '' : info.tree, place.name, sky()].filter(Boolean).join('، ');
     $('date').textContent = `${week(ms, place)} ${hijri(ms, place)}، ${miladi(L)}${travel || lapse ? ' ' + ar(L.y) : ''}`;
-    if (!entered) { $('iword').textContent = WORDS[info.word][0]; $('idef').textContent = WORDS[info.word][1]; $('iwhen').textContent = `هذا ضوء ${place.name} الآن، ${time(L.h)}`; }
+    if (!entered) { $('iword').textContent = WORDS[info.word][0]; $('idef').textContent = WORDS[info.word][1]; $('iwhen').textContent = filming2() ? `${place.name} الآن، ${time(L.h)}` : `هذا ضوء ${place.name} الآن، ${time(L.h)}`; }
   }
   // the slider wears the light of its day: night, dusk, the low golden sun, and white day
   let painted = '', orb = ''; const SKY = [[-12, '#2b3350'], [-6, '#4b4a72'], [-2, '#a0596a'], [0, '#e8843c'], [3, '#ffb347'], [6, '#ffd98a'], [14, '#f3e6d0']];
@@ -176,7 +191,7 @@
   let entered = false, sitting = 0, hideT = 0, hintT = 0;
   const show = () => { if (!entered || sitting || QUIET) return; $('hud').classList.remove('off'); clearTimeout(hideT); hideT = setTimeout(() => { if ($('hud').contains(document.activeElement) && document.activeElement.matches(':focus-visible')) return show(); $('hud').classList.add('off'); }, 9000); };
   const hint = (t, ms = 4200) => { $('hint').textContent = t; $('hint').style.bottom = Math.round(Math.max(90, innerHeight - $('foot').getBoundingClientRect().top + 14)) + 'px'; /* never over the clock */ $('hint').classList.remove('off'); clearTimeout(hintT); hintT = setTimeout(() => $('hint').classList.add('off'), ms); };
-  function enter() { entered = true; $('mini').classList.remove('off'); $('intro').classList.add('off'); wake(); setTimeout(() => { show(); if (!store.get('told')) { hint('هذا ضوء اللحظة. اسحب الجدار يمينًا أو يسارًا لترى وقتًا آخر', 7000); store.set('told', 1); } if (SET) setTimeout(() => hint(Scene.WALLS[place.wall].about, 8000), store.get('seen') ? 600 : 7800); store.set('seen', 1); }, 1800); }
+  function enter() { entered = true; $('mini').classList.remove('off'); $('intro').classList.add('off'); wake(); setTimeout(() => { show(); if (!store.get('told')) { hint('هذا ضوء اللحظة. اسحب يمينًا أو يسارًا لترى وقتًا آخر', 7000); store.set('told', 1); } if (SET) setTimeout(() => hint(Scene.WALLS[place.wall].about, 8000), store.get('seen') ? 600 : 7800); store.set('seen', 1); }, 1800); }
 
   // ---- the hand moves the sun
   let drag = null, scrubbing = false;
@@ -196,7 +211,7 @@
   $('scrub').addEventListener('input', e => { scrubbing = true; const L = Scene.parts(nowMs(), place); go(nowMs() + (e.target.value - Math.round(L.h * 60)) * 6e4); show(); });
   $('scrub').addEventListener('change', () => { scrubbing = false; });
   $('now').onclick = () => { cut(present); show(); };
-  $('lapse').onclick = () => { const from = nowMs(); lapse = { from, t0: performance.now(), dur: 6e4, day: Scene.parts(from, place).day }; travel = null; mark(); clearTimeout(hideT); $('hud').classList.add('off'); };
+  $('lapse').onclick = () => { const from = nowMs(); lapse = { from, t0: performance.now(), dur: films && filming() ? 12e4 : 6e4, day: Scene.parts(from, place).day }; travel = null; mark(); clearTimeout(hideT); $('hud').classList.add('off'); };
   const move = (p, then) => cut(() => { place = p; store.set('place', p.id); tell({ place: p.id }); places(); mark(); then?.(); });
   const places = () => {
     const list = mine.map(c => known(c.id)); if (!list.some(p => p.id === place.id)) list.unshift(place); // a city that a widget or a link brought here
@@ -215,13 +230,17 @@
     $('mine').replaceChildren(...mine.map((c, i) => {
       const p = known(c.id), d = el('div', null, 'city'), b = el('button', p.name), s = el('select'), x = el('button', 'أزِل'); b.append(el('small', `${hourNow(p)}، ${timeAt(Date.now(), p)}، ${week(Date.now(), p)}`)); b.onclick = () => { close('cities'); if (p.id !== place.id) move(p); show(); };
       s.id = 'wall-' + c.id; s.setAttribute('aria-label', `جدار ${p.name}`); Scene.WALLS.forEach((w, k) => { const o = el('option', 'جدار ' + w.name); o.value = k; o.selected = k === p.wall; s.append(o); });
-      s.onchange = () => { mine[i] = { id: c.id, wall: +s.value }; if (place.id === c.id) { const q = known(c.id); cut(() => { place = q; places(); mark(); }); } saveMine(); };
+      s.onchange = () => { mine[i] = { id: c.id, wall: +s.value }; if (place.id === c.id) { const q = known(c.id); cut(() => { place = q; places(); mark(); }); } saveMine(); if (real) { setReal(false); hint('ظهر الجدار المرسوم'); } };
       x.hidden = mine.length < 2; x.setAttribute('aria-label', `أزِل ${p.name}`); x.onclick = () => { mine.splice(i, 1); if (place.id === c.id) move(known(mine[0].id)); saveMine(); }; d.append(b, s, x); return d;
     }));
     const q = plain($('find').value), have = new Set(mine.map(c => c.id)), hits = CITIES.filter((c, k) => !have.has(c[0]) && (!q || land(c, k).startsWith(q) || plain(c[1]).includes(q) || plain(c[2]).includes(q))).slice(0, q ? 24 : 12);
     $('found').replaceChildren(...(hits.length ? hits.map(c => { const b = el('button', c[1]); b.id = 'add-' + c[0]; b.onclick = () => { mine.push({ id: c[0], wall: c[6] }); $('find').value = ''; saveMine(); }; return b; }) : [el('p', 'ليست في القائمة. جرّب مدينةً قريبة منها.')]));
   }
-  $('towns').onclick = () => { towns(); open('cities'); }; $('find').addEventListener('input', towns);
+  // the picture: filmed or drawn
+  const pics = () => { $('pic').hidden = !films; for (const b of document.querySelectorAll('[data-pic]')) b.setAttribute('aria-pressed', (b.dataset.pic === 'real') === real); };
+  const setReal = v => { real = v; store.set('real', v); if (films) films.failed = 0; told = false; hung = ''; pics(); shown = ''; };
+  document.querySelectorAll('[data-pic]').forEach(b => { b.onclick = () => setReal(b.dataset.pic === 'real'); });
+  $('towns').onclick = () => { pics(); towns(); open('cities'); }; $('find').addEventListener('input', towns);
 
   // ---- the weather there now, from Open-Meteo. Without it the page makes up a mild one of its own
   const wx = store.get('wx', {}); let wxOff = false, asking = null;   // kept, so that opening the page again within the hour asks nothing
@@ -252,8 +271,9 @@
   const closeTop = () => { for (const i of ['view', 'words', 'cities', 'ouds', 'box']) if (!$(i).classList.contains('off')) { i === 'view' ? shut() : close(i); return; } };
   document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { close(b.closest('.sheet').id); show(); });
 
-  $('tell').onclick = () => { show(); hint(Scene.WALLS[place.wall].about, 8000); };
+  $('tell').onclick = () => { show(); const f = nowFilm(); hint(f ? `تصويرٌ حقيقي: ${f.f[4]}` : Scene.WALLS[place.wall].about, 8000); };
   $('names').onclick = () => {
+    const nf = nowFilm(); $('realnote').hidden = !nf; if (nf) { $('realof').textContent = nf.f[4]; $('reallink').href = `https://www.pexels.com/video/${nf.f[0]}/`; }
     WORDS[info.word][2].forEach((t, i) => { $('verse').children[i].textContent = t; });
     const d = $('defs'); d.replaceChildren(); for (const k in WORDS) { const on = k === info.word ? 'on' : ''; d.append(el('dt', WORDS[k][0], on), el('dd', WORDS[k][1], on)); }
     const c = $('clock'); c.replaceChildren(); Scene.HOURS.forEach((h, i) => { const b = el('button', h, i === info.hour ? 'on' : ''); b.append(el('small', timeAt(hourAt(i, 0), place))); b.onclick = () => { close('words'); const t = hourAt(i); cut(() => go(t)); show(); }; c.append(b); });
@@ -268,7 +288,7 @@
   function fullMoon() { let best = 0, at = 0; const s = Date.now() - 12 * HOUR; for (let i = 0; i < 32 * 8; i++) { const t = s + i * 3 * HOUR, l = Astro.sky(t, place).moon.lit; if (l > best) { best = l; at = t; } else if (best > .985 && l < best - .02) break; } return at; }
   const dayAt = (ms, p, h) => { const L = Scene.parts(ms, p); return ms + (h - L.h) * HOUR; };
   function dates() {
-    const box = $('dates'); box.replaceChildren(); const add = (t, s, p, ms) => { const b = el('button'); b.append(el('b', t), el('span', s)); b.onclick = () => { close('words'); cut(() => { place = p; places(); go(ms); }); show(); }; box.append(b); }, R0 = known('riyadh'), H0 = known('haraz'), T0 = known('tokyo');
+    const box = $('dates'); box.replaceChildren(); const add = (t, s, p, ms) => { const b = el('button'); b.append(el('b', t), el('span', s)); b.onclick = () => { close('words'); cut(() => { place = p; places(); go(ms); special = true; }); show(); }; box.append(b); }, R0 = known('riyadh'), H0 = known('haraz'), T0 = known('tokyo');
     const n = Date.now(); let g = golden(n, place), day = 'اليوم'; if (g && n > g[3]) { g = golden(n + 24 * HOUR, place); day = 'غدًا'; }
     if (g) { const i = n < g[1] || day === 'غدًا' ? 0 : 2; add(`${day}، الضوء الذهبي من ${timeAt(g[i], place)} إلى ${timeAt(g[i + 1], place)}`, `يأتي مرتين كل يوم، بعد الشروق وقبل الغروب: شمسٌ منخفضة، ظلالها طويلة وضوؤها ليّن، وهو أحسن وقتٍ للتصوير في ${place.name}. وعلى شريط اليوم أسفل الجدار تراه بلونه.`, place, (g[i] * 2 + g[i + 1]) / 3); }
     let m = fullMoon(), at = dayAt(m, place, 22); if (Math.abs(at + 24 * HOUR - m) < Math.abs(at - m)) at += 24 * HOUR; if (Math.abs(at - 24 * HOUR - m) < Math.abs(at - m)) at -= 24 * HOUR;
@@ -300,15 +320,24 @@
     if (f.a) { const v = f.z || (f.a >= 1 ? 1.5 : Math.max(1.5, .92 / f.a)), side = Math.min(v * f.a, v * s); frame = { v: side / s, ids: [-1, 1], x: 0, y: 0, slip: Math.min(.85, .40 * v * f.a) }; }
     const c = R.draw(sc, { name, w, h, bw: true, q: .7, seed: f.t % 9, frame }); return { c, info: sc.info, p }; }
   const caption = f => { const p = at(f.p, f.v) || known('riyadh'), sc = Scene.at(f.ms, f.t, p, null, f.wx).info; return { a: sc.name, b: `${WORDS[sc.word][0]}، ${p.name}`, d: `${week(f.ms, p)} ${hijri(f.ms, p)}، ${ar(sc.local.d)} ${SHAM[sc.local.m - 1]} ${ar(sc.local.y)}`, t: time(sc.local.h) }; };
-  function look(k, wet) {
-    current = k; fresh = !!wet; const f = photos[k], url = develop(f, 960, 'print').c.toDataURL('image/jpeg', .93), im = new Image(); im.src = url; im.alt = 'صورة الضوء'; $('view').style.setProperty('--shape', shapeOf(f));
+  // a photograph of a film keeps its own picture in this browser. If that is lost, the same instant is taken from the film again
+  async function filmed(k, w) {
+    const f = photos[k], id = 'p' + f.ms; let blob = await vault('readonly', s => s.get(id)).catch(() => null);
+    if (!blob) { const c = films.print(await films.grab(f.f, f.ft), 960, shapeOf(f)); blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .92)); vault('readwrite', s => s.put(blob, id)).catch(() => { }); }
+    const im = new Image(); im.src = URL.createObjectURL(blob); await im.decode(); if (!w) return blob; const c = document.createElement('canvas'); c.width = w; c.height = Math.round(w / shapeOf(f)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(im.src); return c.toDataURL('image/jpeg', .92);
+  }
+  const printed = async (k, w, name) => { if (photos[k].f && films) try { return await filmed(k, w); } catch { } return develop(photos[k], w, name).c.toDataURL('image/jpeg', .93); };
+  async function look(k, wet) {
+    current = k; fresh = !!wet; const f = photos[k], url = await printed(k, 960, 'print'); if (current !== k) return; const im = new Image(); im.src = url; im.alt = 'صورة الضوء'; $('view').style.setProperty('--shape', shapeOf(f));
     $('dev').className = wet ? 'wet' : ''; $('dev').replaceChildren(im); const c = caption(f); $('cap').replaceChildren(el('b', c.a), el('div', `${c.t}، ${c.b}`), el('div', c.d));
     $('back').value = f.line || ''; $('keep').textContent = wet ? 'إلى العلبة' : 'أغلق'; $('why').hidden = !wet || !!store.get('shown'); if (wet) store.set('shown', 1); $('tear').textContent = wet && spare ? 'أبقِ صورة اليوم السابقة' : 'مزّقها'; $('tear').dataset.sure = ''; open('view');
   }
   $('shot').onclick = () => {
     if (travel || lapse) { hint('الكاميرا لا تلتقط إلا الحاضر'); cut(present); return show(); }
     if (dead) return; const ms = Date.now(), k = photoDay(ms, place); spare = photos[k] && !photos[k].gone ? photos[k] : null;
-    photos[k] = stamp({ ms, t: clock(), p: place.id, v: place.wall, a: +(innerWidth / innerHeight).toFixed(3), z: +R.viewOf(innerWidth, innerHeight)[1].toFixed(3), wx: weather(), line: '' }); prints.delete(k); persist(k); click(); clearTimeout(hideT); $('hud').classList.add('off'); aim = 0; then = () => look(k, true);
+    photos[k] = stamp({ ms, t: clock(), p: place.id, v: place.wall, a: +(innerWidth / innerHeight).toFixed(3), z: +R.viewOf(innerWidth, innerHeight)[1].toFixed(3), wx: weather(), line: '' });
+    const nf = nowFilm(); if (nf) try { const c = films.print(nf, 960, shapeOf(photos[k])); Object.assign(photos[k], { f: nf.f[0], ft: +nf.t.toFixed(2) }); const id = 'p' + ms; c.toBlob(b => b && vault('readwrite', s => s.put(b, id)).catch(() => { }), 'image/jpeg', .92); } catch (e) { console.warn(e); }
+    prints.delete(k); persist(k); click(); clearTimeout(hideT); $('hud').classList.add('off'); aim = 0; then = () => look(k, true);
   };
   let typing = 0; $('back').addEventListener('input', () => { if (!photos[current]) return; photos[current] = stamp({ ...photos[current], line: $('back').value }); store.set('box', photos); clearTimeout(typing); const k = current; typing = setTimeout(() => persist(k), 700); });
   $('back').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); shut(); } });
@@ -330,7 +359,7 @@
       const b = el('button', null, 'print'), i = el('i'), c = caption(photos[k]); b.append(i, el('span', `${ar(+k.slice(8))}، ${c.a}`)); b.setAttribute('aria-label', `${c.a}، ${c.d}`); b.onclick = () => look(k); row.append(b);
       prints.has(k) ? i.style.backgroundImage = `url(${prints.get(k)})` : todo.push([k, i]);
     }
-    const work = () => { if (mine !== round || dead || $('box').classList.contains('off')) return; const j = todo.shift(); if (!j) return; const u = develop(photos[j[0]], 320, 'thumb').c.toDataURL('image/jpeg', .86); prints.set(j[0], u); j[1].style.backgroundImage = `url(${u})`; setTimeout(work, 30); };
+    const work = async () => { if (mine !== round || dead || $('box').classList.contains('off')) return; const j = todo.shift(); if (!j) return; const u = await printed(j[0], 320, 'thumb'); prints.set(j[0], u); j[1].style.backgroundImage = `url(${u})`; setTimeout(work, 30); };
     setTimeout(work, 60);
   }
 
@@ -344,11 +373,11 @@
   }
   const quiet = p => Promise.resolve(p).catch(e => console.warn(e?.code || e?.name || e));
   const valid = (k, v) => /^\d{4}-\d\d-\d\d$/.test(k) && v && typeof v.at === 'number' && (v.gone || (Number.isFinite(v.ms) && Number.isFinite(v.t)));
-  const clean = v => v.gone ? { gone: true, at: v.at } : { ms: v.ms, t: v.t, p: String(v.p), ...(Number.isInteger(v.v) ? { v: v.v } : {}), ...(v.a > .2 && v.a < 6 ? { a: v.a } : {}), ...(v.z >= 1 && v.z < 9 ? { z: v.z } : {}), ...(v.wx && [v.wx.c, v.wx.w, v.wx.r].every(Number.isFinite) ? { wx: { c: v.wx.c, w: v.wx.w, r: v.wx.r } } : {}), line: String(v.line || '').slice(0, 280), at: v.at };
+  const clean = v => v.gone ? { gone: true, at: v.at } : { ms: v.ms, t: v.t, p: String(v.p), ...(Number.isInteger(v.v) ? { v: v.v } : {}), ...(v.a > .2 && v.a < 6 ? { a: v.a } : {}), ...(v.z >= 1 && v.z < 9 ? { z: v.z } : {}), ...(Number.isInteger(v.f) && Number.isFinite(v.ft) ? { f: v.f, ft: v.ft } : {}), ...(v.wx && [v.wx.c, v.wx.w, v.wx.r].every(Number.isFinite) ? { wx: { c: v.wx.c, w: v.wx.w, r: v.wx.r } } : {}), line: String(v.line || '').slice(0, 280), at: v.at };
   $('dump').onclick = () => quiet(give('fay-box.json', new Blob([JSON.stringify(photos)], { type: 'application/json' })));
   $('load').onclick = () => $('pick').click();
   $('pick').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const j = JSON.parse(await f.text()); let n = 0; for (const k in j) if (valid(k, j[k]) && !(photos[k]?.at >= j[k].at)) { photos[k] = clean(j[k]); prints.delete(k); persist(k); n++; } shelves(); hint(n ? `أُضيفت ${ar(n)} من النسخة` : 'لا جديد في هذه النسخة'); } catch { hint('هذا الملف ليس نسخةً من العلبة'); } };
-  $('save').onclick = () => develop(photos[current], 1600, 'big').c.toBlob(b => quiet(give(`fay-${current}.jpg`, b)), 'image/jpeg', .94);
+  $('save').onclick = () => photos[current].f && films ? quiet(filmed(current).then(b => give(`fay-${current}.jpg`, b))) : develop(photos[current], 1600, 'big').c.toBlob(b => quiet(give(`fay-${current}.jpg`, b)), 'image/jpeg', .94);
   if (!inClaude) $('save').hidden = false;
 
   // ---- the same box on every device of the same person
