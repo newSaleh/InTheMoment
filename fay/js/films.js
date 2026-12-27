@@ -81,7 +81,7 @@ const Films = box => {
     const fail = () => { if (my !== turn) return; want = null; if (on < 0 || film !== f) { api.failed = performance.now(); api.ready = false; two.forEach(x => { x.classList.remove('in'); x.pause(); }); on = -1; film = null; } };
     v.onerror = fail; v.ontimeupdate = null; wait = setTimeout(fail, 14000);
     v.onplaying = () => {
-      if (my !== turn) return; clearTimeout(wait); v.onplaying = null; on = i; film = f; want = null; api.ready = true; api.failed = 0; v.style.zIndex = 1; old.style.zIndex = 0; tune(); v.classList.add('in');
+      if (my !== turn) return; clearTimeout(wait); v.onplaying = null; hid = false; v.style.transitionDuration = ''; on = i; film = f; want = null; api.ready = true; api.failed = 0; v.style.zIndex = 1; old.style.zIndex = 0; tune(); v.classList.add('in');
       setTimeout(() => { if (two[on] === v) { old.classList.remove('in'); old.pause(); } }, SLOW * 1000 + 100); if (api.still) v.pause();
       v.ontimeupdate = () => { if (two[on] === v && !want && !f[7].clock && v.duration && (v.duration - v.currentTime) / f[2] < SLOW + .4) start(f); };
     };
@@ -93,7 +93,9 @@ const Films = box => {
   // the light of this instant: a film of a whole dawn stands at its picture for the sun now, and any other is as bright as the hour allows
   let sun = 0, dull = false, seekAt = 0; const at = f => { const [a, b] = f[7].clock, v = two[on < 0 ? 0 : on]; return Math.max(.02, Math.min(1, (sun - a) / (b - a))) * ((v.duration || 8) - .1); };
   const lit = (v, f) => { const g = FILMS.glow(f, sun, dull).toFixed(3); if (v.dataset.g !== g) { v.dataset.g = g; v.style.filter = g === '1.000' ? '' : `brightness(${g})`; } };
-  const tune = () => { if (on < 0 || !film) return; const v = two[on]; lit(v, film); if (film[7].clock) { if (!v.paused) v.pause(); const t = at(film), n = performance.now(); if (!v.seeking && n - seekAt > 90 && Math.abs(v.currentTime - t) > .03) { seekAt = n; v.currentTime = t; } } };
+  // a film whose light belongs to another hour does not stay under the name of this one: it goes dark at once and the right one comes up from the dark
+  let hid = false; const hide = h => { if (hid === h || on < 0) return; hid = h; const v = two[on]; v.style.transitionDuration = h ? '.3s' : ''; v.classList.toggle('in', !h); };
+  const tune = () => { if (on < 0 || !film) return; const v = two[on], off = Math.max(film[5] - sun, sun - film[6]); hide(off > .8); lit(v, film); if (film[7].clock) { if (!v.paused) v.pause(); const t = at(film), n = performance.now(); if (!v.seeking && n - seekAt > 90 && Math.abs(v.currentTime - t) > .03) { seekAt = n; v.currentTime = t; } } };
   const same = f => (want || film)?.[0] === f[0];
   return Object.assign(api, {
     light(a, d) { sun = a; dull = d; tune(); },
