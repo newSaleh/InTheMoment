@@ -56,17 +56,18 @@
   const present = () => { lapse = null; special = false; travel = null; mark(); };
 
   // ---- renderer
+  const canFilm = !SET && !MAC && !window.claude?.use && typeof Films === 'function';   // a film needs no WebGL
   const cv = $('wall'); let R = null, dead = false;
   try { R = Light(cv); } catch (e) { console.error(e); }
-  if (!R) { $('idef').textContent = 'هذا المتصفّح لا يدعم WebGL 2، والجدار يحتاج إليه. افتحها من متصفّح أحدث.'; document.querySelector('#intro small').hidden = true; dead = true; tell({ log: 'no WebGL 2 here' }); }
-  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); dead = true; });
+  if (!R && !canFilm) { $('idef').textContent = 'هذا المتصفّح لا يدعم WebGL 2، والجدار يحتاج إليه. افتحها من متصفّح أحدث.'; document.querySelector('#intro small').hidden = true; dead = true; tell({ log: 'no WebGL 2 here' }); }
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); if (canFilm) R = null; else dead = true; });
   cv.addEventListener('webglcontextrestored', () => { try { R = Light(cv); dead = false; fit(); } catch { } });
   const small = Math.min(innerWidth, innerHeight) < 600; let scale = Math.min(devicePixelRatio || 1, small ? 2 : 1.5);
   const fit = () => { const w = Math.round(innerWidth * scale), h = Math.round(innerHeight * scale); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } };
   addEventListener('resize', fit); fit();
 
   // ---- real films of light, one for each hour. A page of chosen places, the Mac app and a page inside Claude keep the drawn wall
-  const canFilm = !SET && !MAC && !window.claude?.use && typeof Films === 'function', films = canFilm ? Films($('film')) : null; let real = canFilm && store.get('real', true), hung = '', told = false; if (films) films.still = still;
+  const films = canFilm ? Films($('film')) : null; let real = canFilm && store.get('real', true), hung = '', told = false; if (films) films.still = still;
   const filming = () => real && !special && !(films.failed && performance.now() - films.failed < 6e4);
   function pick() { // it changes with the hour, from day to day and from city to city; a rainy night has its own
     const w = !travel && !lapse && weather(), L = FILMS[info.hour]; if (w && w.r > .1 && !info.up) return RAIN; let n = info.local.d; for (const c of place.id) n += c.charCodeAt(0); return L[n % L.length];
@@ -94,10 +95,10 @@
     if (covered() && n - lastWall < 900) return; lastWall = n;
     const sc = Scene.at(nowMs(), clock(), place, lapse?.day, travel || lapse ? null : weather()); info = sc.info; sc.fade = fade * fade * (3 - 2 * fade);
     if (films) { // while the hand moves through the day a film waits until it rests
-      const f = filming() && pick(); if (f) { if (hung !== f[0]) { hung = f[0]; hungAt = n; } if (!(asleep && films.now?.f === f) && (!films.now || lapse || n - hungAt > 260)) films.show(f); } else films.stop(); if (!f && real && !special && !told) { told = true; hint('لم يصل التصوير، فهذا هو الجدار المرسوم', 6000); }
+      const f = filming() && pick(); if (f) { if (hung !== f[0]) { hung = f[0]; hungAt = n; } if (!(asleep && films.now?.f === f) && (!films.now || lapse || n - hungAt > 260)) films.show(f); } else films.stop(); if (!f && real && !special && !told) { told = true; hint(R ? 'لم يصل التصوير، فهذا هو الجدار المرسوم' : 'لم يصل التصوير. تأكّد من اتصالك بالإنترنت', 6000); }
       const s = $('film').style; s.visibility = films.ready ? 'visible' : 'hidden'; s.opacity = sc.fade; if (f) { if (!films.ready && !drawn) { label(); return; } if (films.ready) { drawn = false; cv.style.opacity = 0; label(); music(sc); return; } }
     }
-    drawn = true; cv.style.opacity = 1; R.draw(sc); if (MAC && !checked && fade >= .8) check();
+    drawn = true; cv.style.opacity = 1; if (R) R.draw(sc); if (MAC && !checked && fade >= .8) check();
     label(); music(sc);
   }
   // in the Mac app: say in its log whether light really reached the screen
@@ -334,8 +335,8 @@
   }
   $('shot').onclick = () => {
     if (travel || lapse) { hint('الكاميرا لا تلتقط إلا الحاضر'); cut(present); return show(); }
-    if (dead) return; const ms = Date.now(), k = photoDay(ms, place); spare = photos[k] && !photos[k].gone ? photos[k] : null;
-    photos[k] = stamp({ ms, t: clock(), p: place.id, v: place.wall, a: +(innerWidth / innerHeight).toFixed(3), z: +R.viewOf(innerWidth, innerHeight)[1].toFixed(3), wx: weather(), line: '' });
+    if (dead || !R && !nowFilm()) return; const ms = Date.now(), k = photoDay(ms, place); spare = photos[k] && !photos[k].gone ? photos[k] : null;
+    photos[k] = stamp({ ms, t: clock(), p: place.id, v: place.wall, a: +(innerWidth / innerHeight).toFixed(3), z: +(R ? R.viewOf(innerWidth, innerHeight)[1] : 1.5).toFixed(3), wx: weather(), line: '' });
     const nf = nowFilm(); if (nf) try { const c = films.print(nf, 960, shapeOf(photos[k])); Object.assign(photos[k], { f: nf.f[0], ft: +nf.t.toFixed(2) }); const id = 'p' + ms; c.toBlob(b => b && vault('readwrite', s => s.put(b, id)).catch(() => { }), 'image/jpeg', .92); } catch (e) { console.warn(e); }
     prints.delete(k); persist(k); click(); clearTimeout(hideT); $('hud').classList.add('off'); aim = 0; then = () => look(k, true);
   };
