@@ -69,8 +69,10 @@
   // ---- real films of light, one for each hour. A page of chosen places, the Mac app and a page inside Claude keep the drawn wall
   const films = canFilm ? Films($('film')) : null; let real = canFilm && store.get('real', true), hung = '', told = false; if (films) films.still = still;
   const filming = () => real && !special && !(films.failed && performance.now() - films.failed < 6e4);
-  function pick() { // it changes with the hour, from day to day and from city to city; a rainy night has its own
-    const w = !travel && !lapse && weather(), L = FILMS[info.hour]; if (w && w.r > .1 && !info.up) return RAIN; let n = info.local.d; for (const c of place.id) n += c.charCodeAt(0); return L[n % L.length];
+  let moonKey = '', moonAt = null;
+  function pick() { // by the hour, by the sky over the city now, and by its moon; among films that are alike, by the day and the city
+    const t = nowMs(), k = place.id + Math.floor(t / 6e4); if (moonKey !== k) { moonKey = k; moonAt = Astro.sky(t, place).moon; }
+    let n = info.local.d; for (const c of place.id) n += c.charCodeAt(0); return FILMS.pick(info.hour, !travel && !lapse && weather() || null, moonAt, n, innerWidth > innerHeight);
   }
   const nowFilm = () => (real && films.ready ? films.now : null);
 
@@ -248,12 +250,12 @@
   function weather() {
     const k = place.id, w = wx[k], n = Date.now(); if (!wxOff && (!w || n - w.asked > 36e5)) {
       wx[k] = { ...w, asked: n }; const stop = new AbortController(); setTimeout(() => stop.abort(), 9000);
-      asking = fetch(`https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lng}&current=cloud_cover,wind_speed_10m,precipitation&wind_speed_unit=ms`, { signal: stop.signal }).then(r => r.ok ? r.json() : Promise.reject(r.status))
-        .then(j => { const c = j.current || {}; if (![c.cloud_cover, c.wind_speed_10m, c.precipitation].every(Number.isFinite)) return; wx[k] = { asked: n, got: n, c: c.cloud_cover / 100, w: c.wind_speed_10m, r: c.precipitation }; store.set('wx', wx); shown = ''; }).catch(() => { if (inClaude) wxOff = true; });
+      asking = fetch(`https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lng}&current=cloud_cover,wind_speed_10m,precipitation,weather_code&wind_speed_unit=ms`, { signal: stop.signal }).then(r => r.ok ? r.json() : Promise.reject(r.status))
+        .then(j => { const c = j.current || {}; if (![c.cloud_cover, c.wind_speed_10m, c.precipitation].every(Number.isFinite)) return; wx[k] = { asked: n, got: n, c: c.cloud_cover / 100, w: c.wind_speed_10m, r: c.precipitation, s: [71, 73, 75, 77, 85, 86].includes(c.weather_code), f: c.weather_code === 45 || c.weather_code === 48 }; store.set('wx', wx); shown = ''; }).catch(() => { if (inClaude) wxOff = true; });
     }
-    return w?.got && n - w.got < 9e6 ? { c: w.c, w: w.w, r: w.r } : null;
+    return w?.got && n - w.got < 9e6 ? { c: w.c, w: w.w, r: w.r, ...(w.s && { s: true }), ...(w.f && { f: true }) } : null;
   }
-  const sky = () => { const w = wx[place.id]; if (!w?.got || travel || lapse) return ''; return w.r > .02 ? 'مَطَر' : w.c > .8 ? 'غَائِم' : w.c > .35 ? 'غَيْمٌ مُتَفَرِّق' : 'صَحْو'; };
+  const sky = () => { const w = wx[place.id]; if (!w?.got || travel || lapse) return ''; return w.s ? 'ثَلْج' : w.r > .02 ? 'مَطَر' : w.f ? 'ضَبَاب' : w.c > .8 ? 'غَائِم' : w.c > .35 ? 'غَيْمٌ مُتَفَرِّق' : 'صَحْو'; };
 
   // ---- ten minutes with nothing to do
   let lock = null; const awake = async on => { try { if (on) lock = await navigator.wakeLock?.request('screen'); else { await lock?.release(); lock = null; } } catch { } };
