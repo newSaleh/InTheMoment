@@ -69,10 +69,11 @@
   // ---- real films of light, one for each hour. A page of chosen places, the Mac app and a page inside Claude keep the drawn wall
   const films = canFilm ? Films($('film')) : null; let real = canFilm && store.get('real', true), hung = '', told = false; if (films) films.still = still;
   const filming = () => real && !special && !(films.failed && performance.now() - films.failed < 6e4);
-  let moonKey = '', moonAt = null;
-  function pick() { // by the hour, by the sky over the city now, and by its moon; among films that are alike, by the day and the city
-    const t = nowMs(), k = place.id + Math.floor(t / 6e4); if (moonKey !== k) { moonKey = k; moonAt = Astro.sky(t, place).moon; }
-    let n = info.local.d; for (const c of place.id) n += c.charCodeAt(0); return FILMS.pick(info.hour, !travel && !lapse && weather() || null, moonAt, n, innerWidth > innerHeight);
+  let skyKey = '', skyAt = null;
+  function pick() { // by how high the sun is, by the sky over the city now, and by its moon; among films that are alike, by the day and the city
+    const t = nowMs(), k = place.id + (lapse ? t : Math.floor(t / 1e4)); if (skyKey !== k) { skyKey = k; skyAt = Astro.sky(t, place); }
+    const w = !travel && !lapse && weather() || null, a = skyAt.sun.alt, h = info.hour; films.light(a, !!w && (w.c > .8 || w.r > .05 || w.s || w.f));
+    return FILMS.pick(a, h < 6 || h > 17, w, skyAt.moon, info.local.day + place.id, innerWidth > innerHeight);
   }
   const nowFilm = () => (real && films.ready ? films.now : null);
 
