@@ -14,7 +14,7 @@ const TREE = [8064142, H + '30fps', 1, '50% 50%', 'شجرةٌ بين الليل 
 const MOONS = [
   [9466665, H + '24fps', .7, '49% 50%', 'القمرُ فوق البحر', -90, -9, { m: 'M' }], [5992509, H + '30fps', .8, '54% 40%', 'القمر من بين الأغصان', -90, -9, { m: 'M' }], [14019782, H + '30fps', .8, '50% 50%', 'بدرٌ خلف الشجر', -90, -9, { m: 'M' }],
   [6924608, 'hd_1080_1920_24fps', .8, '50% 32%', 'ضوءُ القمر على البحر', -90, -9, { m: 'M' }], [11319504, H + '25fps', .6, '50% 45%', 'القمر وراء غيمٍ يمشي', -90, -9, { m: 'M' }],
-  [6316944, 'hd_1080_1920_25fps', .7, '50% 28%', 'قمرٌ فوق الشجر وسماءٌ بنفسجيّة', -9, -5, { m: 'M' }], [4814493, H + '25fps', .8, '80% 50%', 'القمر من بين الأوراق', -5, 6, { m: 'M' }],
+  [6316944, 'hd_1080_1920_25fps', .7, '50% 28%', 'قمرٌ فوق الشجر وسماءٌ بنفسجيّة', -9, -5, { m: 'M' }], [4814493, H + '25fps', .8, '80% 50%', 'القمر من بين الأوراق', -3.5, -.5, { m: 'M', L: .42 }],
   [12521230, H + '24fps', 1, '40% 50%', 'آخرُ الشمس على شجرٍ عارٍ، وقمرٌ صغير', -1, 5, { m: 'm' }], [1326148, H + '30fps', .8, '35% 50%', 'هلالٌ في سماءٍ بدأت تبيضّ', -5, 0, { m: 'n', L: .49 }]
 ];
 // an open sky
@@ -25,7 +25,7 @@ const FILMS = [...LAMPS.map(f => [...f.slice(0, 6), -14, f[7]]), ...MOONS, TREE,
   [12901553, H + '24fps', .8, '50% 40%', 'الصحراء قبل أن تطلع الشمس', -4.5, -.8, { L: .32 }], [9697387, H + '24fps', .6, '50% 60%', 'غيمٌ ورديٌّ فوق الشجر', -4.5, -.8, { L: .41 }],
   [3830175, H + '30fps', 1, '50% 50%', 'البحرُ والشمسُ تحت الأفق', -3.5, -.8, { L: .46 }], [5451222, H + '30fps', 1, '40% 50%', 'طيورٌ تعود وفي السماء بقيّةُ حمرة', -5, -.8, { s: 's', L: .27 }],
   // the sun on the horizon
-  [2288346, H + '25fps', 1, '62% 60%', 'الشمس تطلع من البحر', -.8, 2, { s: 'r', clock: [-.8, 2.4] }], [20049341, V + '30fps', 1, '50% 60%', 'شمسٌ حمراء عند الأفق', -.8, 2.5, { L: .5 }],
+  [2288346, H + '25fps', 1, '72% 60%', 'الشمس تطلع من البحر', -.8, 2, { s: 'r', clock: [-.8, 2.4] }], [20049341, V + '30fps', 1, '50% 60%', 'شمسٌ حمراء عند الأفق', -.8, 2.5, { L: .5 }],
   [18309548, H + '30fps', .8, '40% 50%', 'أوّلُ الشمس على حقلٍ فيه ضباب', .5, 6, { s: 'r', L: .42 }], [5192033, V + '30fps', .8, '50% 40%', 'شمسُ أوّل الصباح من وراء زجاجٍ مبلول', 1, 7, { s: 'r', L: .47 }],
   [5958064, 'hd_1046_1862_30fps', .8, '50% 50%', 'قصبٌ والشمس تغرب وراء الماء', -.8, 3.5, { s: 's', L: .5 }], [20453804, H + '30fps', 1, '55% 50%', 'الغروب على جدار: ظلُّ شجرةٍ يصعد حتى يغيب الضوء', 0, 9, { s: 's', clock: [9, 0] }],
   // a low sun, long shadows
@@ -59,13 +59,13 @@ const SKIES = {
 const GLOW = [[-9, .1], [-7, .15], [-4, .26], [-.8, .36], [3, .42], [10, .47], [20, .51], [35, .54], [60, .58]];
 FILMS.glow = (f, a, dull) => {
   const o = f[7]; if (o.deep) return o.deep + (1 - o.deep) * Math.max(0, Math.min(1, (a - f[5]) / (f[6] - f[5]))); if (!o.L) return 1; let i = 1; while (i < GLOW.length - 1 && GLOW[i][0] < a) i++;
-  const [x, p] = GLOW[i - 1], [y, q] = GLOW[i], g = p + (q - p) * Math.max(0, Math.min(1, (a - x) / (y - x))); return Math.max(.5, Math.min(a < 13 && a > 0 ? 1 : 1.2, g * (dull ? .88 : 1) / o.L));
+  const [x, p] = GLOW[i - 1], [y, q] = GLOW[i], g = p + (q - p) * Math.max(0, Math.min(1, (a - x) / (y - x))); return Math.max(.5, Math.min(dull ? 1.05 : a < 13 ? 1 : 1.2, g * (dull ? .88 : 1) / o.L));
 };
 // a: how high the sun is. up: it climbs. w: the weather there now, or nothing. moon: where the moon is. n: a word that changes with the day and the city
 FILMS.pick = (a, up, w, moon, n, wide) => {
   const L = !w ? FILMS : w.s ? SKIES.snow : w.r > .05 ? SKIES.rain : w.f ? SKIES.mist : w.c > .8 ? SKIES.grey : FILMS;
   const fits = f => { const o = f[7], m = o.m; return a >= f[5] && a < f[6] + (f[6] === 90) && (!o.s || o.s === (up ? 'r' : 's')) && (!m || (m === 'w' ? !!w && w.w > 7 : m === 'p' ? !!w && w.c > .35 : moon.alt > 5 && (m === 'm' || (m === 'M' ? moon.lit > .5 : moon.lit < .4)))); };
-  let A = L.filter(fits); const own = A.filter(f => f[7].m); if (own.length) A = own;    // the moon that is there, the wind that blows, the clouds that pass come first
+  let A = L.filter(fits); const own = A.filter(f => f[7].m); if (own.length && (a < -.8 || a > 13 || own.every(f => f[7].m !== 'm' && f[7].m !== 'M' && f[7].m !== 'n'))) A = own;    // the moon that is there, the wind that blows, the clouds that pass come first, but not before the sun itself
   if (wide) { const B = A.filter(f => { const [, x, y] = f[1].split('_'); return +x > +y; }); if (B.length) A = B; }
   // each film draws a lot for the day, so that the one that is on stays on until its light is over
   let best = null, top = -1; for (const f of A) { let h = 2166136261; for (const c of n + up + f[0]) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h = Math.imul(h ^ h >>> 15, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); h = (h ^ h >>> 16) >>> 0; if (h > top) { top = h; best = f; } } return best;
