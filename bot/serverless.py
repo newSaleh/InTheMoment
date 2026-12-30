@@ -56,8 +56,8 @@ JANAIZ_GIVE_UP_HOUR = int(_env("JANAIZ_GIVE_UP_HOUR", "22"))
 # "short": one varied reminder at JANAIZ_HOUR or JANAIZ_GIVE_UP_HOUR.
 # "full": the whole list of names at JANAIZ_HOUR.
 JANAIZ_MODE = _env("JANAIZ_MODE", "short")
-# Optional first name for the namesake reminder; default is the Telegram name.
-MY_NAME = _env("MY_NAME", "")
+# First name for the namesake reminder (a MY_NAME secret overrides it).
+MY_NAME = _env("MY_NAME", "صالح")
 
 STATE_PATH = Path(__file__).resolve().parent.parent / "data" / "state.json"
 API_URL = f"https://api.telegram.org/bot{BOT_TOKEN}/{{method}}"
@@ -215,7 +215,7 @@ def _send_janaiz(chat_ids: list[str], allow_fallback: bool = True) -> bool:
 
 
 def _subscriber_name(chat_id: str) -> str:
-    # Asked for at send time, never stored: the state file is public.
+    # With no MY_NAME, ask Telegram at send time and do not store the answer.
     if MY_NAME:
         return MY_NAME
     chat = _call("getChat", chat_id=int(chat_id)).get("result") or {}
