@@ -18,7 +18,7 @@ from datetime import datetime, time as dt_time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from bot import janaiz
+from bot import janaiz, janaiz_daily
 import html
 
 from bot.messages import get_random_indexed, get_random_message
@@ -53,6 +53,11 @@ JANAIZ_HOUR = int(_env("JANAIZ_HOUR", "20"))
 JANAIZ_MINUTE = int(_env("JANAIZ_MINUTE", "0"))
 # If the site keeps failing until this hour, send a short fallback with the link.
 JANAIZ_GIVE_UP_HOUR = int(_env("JANAIZ_GIVE_UP_HOUR", "22"))
+# "short": one varied reminder at JANAIZ_HOUR or JANAIZ_GIVE_UP_HOUR.
+# "full": the whole list of names at JANAIZ_HOUR.
+JANAIZ_MODE = _env("JANAIZ_MODE", "short")
+# Optional first name for the namesake reminder; default is the Telegram name.
+MY_NAME = _env("MY_NAME", "")
 
 STATE_PATH = Path(__file__).resolve().parent.parent / "data" / "state.json"
 API_URL = f"https://api.telegram.org/bot{BOT_TOKEN}/{{method}}"
@@ -209,17 +214,52 @@ def _send_janaiz(chat_ids: list[str], allow_fallback: bool = True) -> bool:
     return True
 
 
+def _subscriber_name(chat_id: str) -> str:
+    # Asked for at send time, never stored: the state file is public.
+    if MY_NAME:
+        return MY_NAME
+    chat = _call("getChat", chat_id=int(chat_id)).get("result") or {}
+    return chat.get("first_name", "")
+
+
+def _send_short_janaiz(state: dict, chat_ids: list[str], allow_fallback: bool) -> bool:
+    try:
+        data = janaiz.parse(janaiz.fetch_html())
+    except Exception as exc:  # network error, site change, etc.
+        print(f"Janaiz fetch/parse failed: {exc}")
+        if not allow_fallback:
+            return False
+        for chat_id in chat_ids:
+            _send_html(chat_id, janaiz.FALLBACK)
+        return True
+    for chat_id in chat_ids:
+        sub = state["subscribers"][chat_id]
+        recent = sub.get("janaiz_recent", [])
+        form, text = janaiz_daily.build(data, _subscriber_name(chat_id), recent)
+        if _send_html(chat_id, text):
+            sub["janaiz_recent"] = (recent + [form])[-janaiz_daily.RECENT_FORMS:]
+    return True
+
+
 def send_daily_janaiz(state: dict, now: datetime) -> None:
     today_str = now.date().isoformat()
     if state.get("janaiz_last_date") == today_str:
         return
-    if (now.hour, now.minute) < (JANAIZ_HOUR, JANAIZ_MINUTE):
+    short = JANAIZ_MODE != "full"
+    hour = JANAIZ_HOUR
+    if short:
+        hour = janaiz_daily.send_hour(now.date(), JANAIZ_HOUR, JANAIZ_GIVE_UP_HOUR)
+    if (now.hour, now.minute) < (hour, JANAIZ_MINUTE):
         return
     chat_ids = [cid for cid, sub in state["subscribers"].items() if sub.get("active")]
     if not chat_ids:
         return
     give_up = now.hour >= JANAIZ_GIVE_UP_HOUR
-    if _send_janaiz(chat_ids, allow_fallback=give_up):
+    if short:
+        sent = _send_short_janaiz(state, chat_ids, allow_fallback=give_up)
+    else:
+        sent = _send_janaiz(chat_ids, allow_fallback=give_up)
+    if sent:
         state["janaiz_last_date"] = today_str
 
 

@@ -36,6 +36,8 @@ jobs:
           JANAIZ_HOUR: ${{ vars.JANAIZ_HOUR }}
           JANAIZ_MINUTE: ${{ vars.JANAIZ_MINUTE }}
           JANAIZ_GIVE_UP_HOUR: ${{ vars.JANAIZ_GIVE_UP_HOUR }}
+          JANAIZ_MODE: ${{ vars.JANAIZ_MODE }}
+          MY_NAME: ${{ secrets.MY_NAME }}
         run: python -m bot.serverless
 
       - name: Commit updated state if it changed
