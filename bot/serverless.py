@@ -14,7 +14,7 @@ import os
 import random
 import urllib.error
 import urllib.request
-from datetime import datetime, time as dt_time, timedelta
+from datetime import date, datetime, time as dt_time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -56,7 +56,8 @@ JANAIZ_GIVE_UP_HOUR = int(_env("JANAIZ_GIVE_UP_HOUR", "22"))
 # "short": one varied reminder at JANAIZ_HOUR or JANAIZ_GIVE_UP_HOUR.
 # "full": the whole list of names at JANAIZ_HOUR.
 JANAIZ_MODE = _env("JANAIZ_MODE", "short")
-# First name for the namesake reminder (a MY_NAME secret overrides it).
+# For the namesake reminder (first name only) and the rare own-name one (shown
+# as written). Put the full name in a MY_NAME secret, which overrides this.
 MY_NAME = _env("MY_NAME", "صالح")
 
 STATE_PATH = Path(__file__).resolve().parent.parent / "data" / "state.json"
@@ -222,7 +223,9 @@ def _subscriber_name(chat_id: str) -> str:
     return chat.get("first_name", "")
 
 
-def _send_short_janaiz(state: dict, chat_ids: list[str], allow_fallback: bool) -> bool:
+def _send_short_janaiz(
+    state: dict, chat_ids: list[str], allow_fallback: bool, today: date
+) -> bool:
     try:
         data = janaiz.parse(janaiz.fetch_html())
     except Exception as exc:  # network error, site change, etc.
@@ -235,9 +238,16 @@ def _send_short_janaiz(state: dict, chat_ids: list[str], allow_fallback: bool) -
     for chat_id in chat_ids:
         sub = state["subscribers"][chat_id]
         recent = sub.get("janaiz_recent", [])
-        form, text = janaiz_daily.build(data, _subscriber_name(chat_id), recent)
+        form, text = janaiz_daily.build(
+            data,
+            _subscriber_name(chat_id),
+            recent,
+            own_name=janaiz_daily.own_name_due(sub.get("janaiz_own_last"), today),
+        )
         if _send_html(chat_id, text):
             sub["janaiz_recent"] = (recent + [form])[-janaiz_daily.RECENT_FORMS:]
+            if form == "own":
+                sub["janaiz_own_last"] = today.isoformat()
     return True
 
 
@@ -256,7 +266,7 @@ def send_daily_janaiz(state: dict, now: datetime) -> None:
         return
     give_up = now.hour >= JANAIZ_GIVE_UP_HOUR
     if short:
-        sent = _send_short_janaiz(state, chat_ids, allow_fallback=give_up)
+        sent = _send_short_janaiz(state, chat_ids, allow_fallback=give_up, today=now.date())
     else:
         sent = _send_janaiz(chat_ids, allow_fallback=give_up)
     if sent:
