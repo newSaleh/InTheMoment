@@ -3,7 +3,12 @@ name: Send reminders
 on:
   schedule:
     - cron: "10 11,17 * * *"  # backup: 2:10 PM and 8:10 PM Riyadh; cron-job.org triggers the main runs
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      preview_own_name:
+        description: "Only send a test of the own-name janaiz reminder"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -38,6 +43,7 @@ jobs:
           JANAIZ_GIVE_UP_HOUR: ${{ vars.JANAIZ_GIVE_UP_HOUR }}
           JANAIZ_MODE: ${{ vars.JANAIZ_MODE }}
           MY_NAME: ${{ secrets.MY_NAME }}
+          PREVIEW_OWN_NAME: ${{ inputs.preview_own_name }}
         run: python -m bot.serverless
 
       - name: Commit updated state if it changed

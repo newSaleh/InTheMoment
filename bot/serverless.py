@@ -273,9 +273,27 @@ def send_daily_janaiz(state: dict, now: datetime) -> None:
         state["janaiz_last_date"] = today_str
 
 
+def preview_own_name(state: dict) -> None:
+    """Send the own-name form now, as a test. Changes no state."""
+    data = janaiz.parse(janaiz.fetch_html())
+    for chat_id, sub in state["subscribers"].items():
+        if not sub.get("active"):
+            continue
+        name = _subscriber_name(chat_id)
+        form, text = janaiz_daily.build(data, name, own_name=True)
+        ok = _send_html(chat_id, text)
+        # The log is public: never print the name itself.
+        print(f"Preview: form={form} sent={ok} full_name={len(name.split()) > 1}")
+        if not ok:
+            raise SystemExit(1)
+
+
 def main() -> None:
     now = datetime.now(TZ)
     state = load_state()
+    if os.environ.get("PREVIEW_OWN_NAME") == "true":
+        preview_own_name(state)
+        return
     handle_updates(state, now)
     refresh_daily_schedules(state, now)
     send_due_reminders(state, now)
