@@ -18,11 +18,11 @@ from bot import janaiz
 
 RECENT_FORMS = 4  # a form is not repeated until this many others were sent
 
-# The reader's own name among the others. Kept rare so it never becomes routine:
+# The reader's own name among the others, on no fixed day so it stays unexpected:
 # never within OWN_MIN_DAYS of the last time, then a small chance each evening
-# (about once every seven weeks on average).
-OWN_MIN_DAYS = 30
-OWN_CHANCE = 1 / 20
+# (about once a week on average).
+OWN_MIN_DAYS = 4
+OWN_CHANCE = 1 / 4
 
 ONE_PERSON = [
     "اسمٌ واحد من {count}.\nاقرأه ببطء، كما تحب أن يُقرأ اسمك.",
@@ -69,7 +69,7 @@ def send_hour(day: date, first_hour: int, last_hour: int) -> int:
 
 
 def own_name_due(last_sent: str | None, today: date) -> bool:
-    """Whether tonight is one of the rare evenings for the reader's own name."""
+    """Whether tonight is one of the evenings for the reader's own name."""
     if last_sent and today - date.fromisoformat(last_sent) < timedelta(days=OWN_MIN_DAYS):
         return False
     return random.random() < OWN_CHANCE
