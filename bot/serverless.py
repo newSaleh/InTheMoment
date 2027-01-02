@@ -43,6 +43,9 @@ MIN_GAP_MINUTES = int(_env("MIN_GAP_MINUTES", "60"))
 # One Marcus Aurelius quote per day at this fixed local time.
 QUOTE_HOUR = int(_env("QUOTE_HOUR", "14"))
 QUOTE_MINUTE = int(_env("QUOTE_MINUTE", "0"))
+# The daily quote is paused for now. Set the QUOTES_ENABLED repository variable
+# to "true" to resume it. /now still sends a quote on demand either way.
+QUOTES_ENABLED = _env("QUOTES_ENABLED", "false").strip().lower() == "true"
 SCHEDULE_VERSION = 2  # bump to force today's schedule to be recomputed
 
 # Management page (GitHub Pages) where a quote can be corrected by its number.
@@ -63,12 +66,18 @@ MY_NAME = _env("MY_NAME", "صالح")
 STATE_PATH = Path(__file__).resolve().parent.parent / "data" / "state.json"
 API_URL = f"https://api.telegram.org/bot{BOT_TOKEN}/{{method}}"
 
+DAILY_LINE = (
+    "سأرسل لك اقتباسًا واحدًا يوميًا الساعة 2 ظهرًا، وجنائز جامع الراجحي الساعة 8 مساءً بعد صلاة العشاء.\n"
+    if QUOTES_ENABLED
+    else "الاقتباس اليومي متوقف حاليًا، وسأرسل لك جنائز جامع الراجحي الساعة 8 مساءً بعد صلاة العشاء.\n"
+)
+
 WELCOME = (
     "أهلًا بك 🌿\n\n"
     "أنا بوت صغير مهمتي الوحيدة أن أذكّرك، بين الحين والآخر، بأن تعيش اللحظة "
     "التي أنت فيها الآن، وبأننا جميعًا فانون عاجلًا أم آجلًا. أرسل لك اقتباساتٍ "
     "من كتاب «التأملات» لماركوس أوريليوس.\n\n"
-    "سأرسل لك اقتباسًا واحدًا يوميًا الساعة 2 ظهرًا، وجنائز جامع الراجحي الساعة 8 مساءً بعد صلاة العشاء.\n"
+    f"{DAILY_LINE}"
     "(ملاحظة: هذا البوت يعمل عبر فحص دوري كل بضع دقائق، فقد يتأخر ردي "
     "على أوامرك قليلًا وليس فوريًا.)\n\n"
     "الأوامر المتاحة:\n"
@@ -176,6 +185,8 @@ def send_quote(chat_id: str, exclude: str | None = None) -> str | None:
 
 
 def send_due_reminders(state: dict, now: datetime) -> None:
+    if not QUOTES_ENABLED:
+        return
     for chat_id, sub in state["subscribers"].items():
         if not sub.get("active"):
             continue
